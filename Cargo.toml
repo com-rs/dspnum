@@ -19,6 +19,7 @@ rust-version = "1.85"          # MSRV, tested in CI
 license = "MIT OR Apache-2.0"
 authors = ["Vincent Choqueuse <vincent.choqueuse@gmail.com>"]
 categories = ["science", "mathematics"]
+repository = "https://github.com/com-rs/dspnum"
 
 [workspace.dependencies]
 # the crates of the workspace (one version, released together)
