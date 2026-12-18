@@ -1,0 +1,52 @@
+name: Release
+
+# A tag vX.Y.Z publishes the three crates on crates.io, once the checks of CI pass on
+# that tag. No token is stored: crates.io trusts this workflow by OpenID Connect
+# (Trusted Publishing, configured on crates.io for each crate: repository com-rs/dspnum,
+# workflow release.yml, environment release), and issues a token that lives for the
+# duration of the job.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: the tag equals the version of the workspace
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          version=$(python3 -c "import tomllib; print(tomllib.load(open('Cargo.toml', 'rb'))['workspace']['package']['version'])")
+          test "${TAG}" = "v${version}" || { echo "::error::tag ${TAG} but version ${version}"; exit 1; }
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+      - uses: extractions/setup-just@v2
+      - uses: astral-sh/setup-uv@v6
+      - run: just check
+      - run: just publish-dry-run
+
+  publish:
+    needs: check
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: rust-lang/crates-io-auth-action@v1
+        id: auth
+      - run: cargo publish --workspace
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
