@@ -1,6 +1,16 @@
 # Changelog
 
-## 0.1.0 (unreleased)
+## 0.1.1 — 2026-12-18
+
+- `dspnum-math::fft`: each length is planned by a planner of its own, so that the bits
+  of a transform depend on its length and on the processor only. The planner shared by
+  the lengths of a thread let `rustfft`'s AVX planner (x86) build a length on the
+  transforms it held already, so that two threads with different histories computed the
+  same transform with different last bits (a link of comnum gave an EVM of 6.86e-3 in
+  one thread and 6.89e-3 in another, on Linux only). Results computed on aarch64 do not
+  change.
+
+## 0.1.0
 
 Extracted from comnum 0.4.0, with the history of every file; no result changes.
 
