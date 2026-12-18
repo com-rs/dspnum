@@ -75,6 +75,13 @@ fn moving_average_and_normalize_energy_are_those_of_numpy() {
 /// Both design the digital filter by the bilinear transform of the analogue prototype
 /// with the cut-off prewarped; the sections are not grouped alike, so the responses and
 /// the outputs are compared, not the coefficients.
+///
+/// The relative tolerance grows as the square of the order: the poles come from the
+/// roots of a polynomial of that order (the Bessel polynomial) or from its trigonometric
+/// values, so a last-place difference of `sin`, `cos` or `exp` between the mathematical
+/// libraries of the platforms (glibc, Apple, Windows) is amplified with the order. At
+/// order 8 an error of 2.5e-14 on the gain of the Bessel filter was seen on Linux, where
+/// macOS gave less than 1e-14.
 #[test]
 fn the_iir_filters_are_those_of_scipy() {
     let o = Oracle::load("filter");
@@ -85,11 +92,13 @@ fn the_iir_filters_are_those_of_scipy() {
         for name in o.names(prefix) {
             let c = o.case(&name);
             let iir = design(int(c.input("order")), real(c.input("fc")), real(c.input("fs"))).unwrap();
-            assert_eq!(iir.order(), int(c.input("order")), "{}", c.name);
+            let order = int(c.input("order"));
+            assert_eq!(iir.order(), order, "{}", c.name);
+            let rtol = 1e-14 * (order * order) as f64;
             let gain: Vec<f64> = reals(c.input("f")).into_iter().map(|f| iir.gain_at(f)).collect();
-            assert_close(&format!("{} gain", c.name), &gain, &reals(c.out("gain")), 1e-14, 1e-15);
+            assert_close(&format!("{} gain", c.name), &gain, &reals(c.out("gain")), rtol, 1e-15);
             let y = iir.filter(&complexes(c.input("x")));
-            assert_close_c(&format!("{} output", c.name), &y, &complexes(c.out("y")), 1e-13, 1e-14);
+            assert_close_c(&format!("{} output", c.name), &y, &complexes(c.out("y")), rtol.max(1e-13), 1e-14);
         }
     }
 }
