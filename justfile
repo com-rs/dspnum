@@ -66,6 +66,13 @@ api-duplicates:
 katex:
     for c in crates/*/; do cp docs/katex-header.html "$c/katex-header.html"; done
 
+# The three crates packaged and verified in the order of their dependencies, as
+# `cargo publish --workspace` uploads them (dspnum-core, dspnum-math, dspnum-signal);
+# nothing is uploaded. Run it, then `just check`, before a release.
+[doc('Package and verify the three crates, without uploading them')]
+publish-dry-run:
+    cargo publish --workspace --dry-run
+
 # Licences and advisories of the dependencies (needs cargo-deny)
 deny:
     cargo deny check
