@@ -1,0 +1,19 @@
+[package]
+name = "dspnum-oracle"
+description = "The tests of dspnum against the outputs of NumPy and SciPy recorded in tests/oracle/"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+dspnum-core.workspace = true
+dspnum-math.workspace = true
+dspnum-signal.workspace = true
+ndarray.workspace = true
+num-complex.workspace = true
+serde_json.workspace = true

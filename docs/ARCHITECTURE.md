@@ -60,4 +60,21 @@ figure).
   `tests/oracle/<module>.json` (the call, the inputs, the outputs, the versions, the
   command); a Rust test reads them with written tolerances; a correspondence table maps
   every public function to its NumPy or SciPy equivalent, or says why there is none.
-  Python is a development tool only.
+  Python is a development tool only (ADR 0002).
+
+### Where a test goes
+
+- `tests/oracle/<module>.json`: the outputs of NumPy and SciPy, written by
+  `tools/record_oracle.py` (`just oracle [module…]`, with the versions pinned in the
+  `justfile`), never edited by hand. CI never installs NumPy: it reads the files.
+- `tests/src/<module>.rs`: the comparisons, in the unpublished crate `dspnum-oracle`;
+  each test names in its body the tolerance it holds and, when the conventions differ
+  (phases of QR, order of roots, shift of an m-sequence), compares modulo the
+  convention.
+- `tests/oracle/correspondence.toml`: every public function and the test that compares
+  it, or the reason there is none; `just correspondence` writes
+  [CORRESPONDENCE.md](CORRESPONDENCE.md), and `just check` fails on a function
+  missing from it or a test that does not exist.
+- A value of NumPy or SciPy is never copied into a unit test: it goes into the oracle.
+  The unit tests keep the properties (symmetries, limits, identities) and the
+  references NumPy and SciPy do not have (mpmath, the tables of a paper).

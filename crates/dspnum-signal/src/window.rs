@@ -229,24 +229,6 @@ mod tests {
     use super::*;
     use dspnum_math::cis;
 
-    #[test]
-    #[allow(clippy::unreadable_literal, reason = "the values of SciPy, digit for digit")]
-    fn chebyshev_is_that_of_scipy() {
-        // scipy.signal.windows.chebwin (SciPy 1.18)
-        for (n, at, head) in [
-            (8usize, 40.0, [0.14609713, 0.41790422, 0.75944595, 1.0]),
-            (43, 40.0, [0.1731554, 0.11451651, 0.14967948, 0.18969298]),
-            (74, 60.0, [0.02603358, 0.02045551, 0.02816156, 0.03750065]),
-        ] {
-            let w = chebyshev(n, at);
-            assert_eq!(w.len(), n);
-            for (a, b) in w.iter().zip(head) {
-                assert!((a - b).abs() < 1e-8, "{n}: {a} vs {b}");
-            }
-            assert!(w.iter().zip(w.iter().rev()).all(|(a, b)| (a - b).abs() < 1e-12));
-        }
-    }
-
     const ALL: [Window; 6] =
         [Window::Rectangular, Window::Hann, Window::Hamming, Window::Blackman, Window::BlackmanHarris, Window::FlatTop];
 

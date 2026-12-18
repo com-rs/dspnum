@@ -19,14 +19,17 @@ comnum and sennum: three crates, `dspnum-core` (layer 0), `dspnum-math` (1),
   no `f64::midpoint`).
 - **Tested against NumPy and SciPy:** every public function has its NumPy/SciPy
   equivalent in the correspondence table, or the reason there is none; recorded outputs
-  live in `tests/oracle/`. Python is a development tool only (no package).
+  live in `tests/oracle/` (`just oracle` records them, ADR 0002). Python is a development
+  tool only (no package); never copy a value of SciPy into a unit test.
 
 ## Before adding a function
 
 1. Read [docs/API.md](docs/API.md), the generated index of every public item.
 2. Say what is reused.
 3. Place it (crate and module, by the rules of `docs/ARCHITECTURE.md`).
-4. Name the reference (NumPy/SciPy function, paper, standard).
+4. Name the reference (NumPy/SciPy function, paper, standard): add its case to
+   `tools/record_oracle.py`, its test to `tests/src/`, its line to
+   `tests/oracle/correspondence.toml`.
 5. `just api-index`; `just check` fails on a duplicated name not accepted in
    `docs/api-duplicates.txt`.
 
@@ -42,6 +45,8 @@ Run `just check`, the checks of CI in its order:
 - `python3 tools/published_files.py --check` (no PDF, nothing of `references/`)
 - `uvx ruff check tools` and `uvx ruff format --check tools`
 - `python3 tools/api_index.py --check` and `--duplicates --check`
+- `python3 tools/correspondence.py --check` (every public function is in
+  `tests/oracle/correspondence.toml`, with a test of `tests/src/` that exists or a reason)
 
 A generated file out of date is rewritten by `just regen`.
 

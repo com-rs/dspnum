@@ -195,79 +195,19 @@ mod tests {
     }
 
     #[test]
-    #[allow(clippy::unreadable_literal, reason = "the values of SciPy, digit for digit")]
-    fn gamma_e1_and_erf_against_scipy() {
-        // scipy.special.gammaln, gammainc, exp1, erf (SciPy 1.18)
-        for (x, v) in
-            [(0.5, 0.5723649429247), (3.7, 1.428072326665388), (10.0, 12.801827480081469), (100.5, 361.43554046777757)]
-        {
-            assert!((ln_gamma(x) - v).abs() < 1e-13 * v.abs().max(1.0), "lgamma {x}");
-        }
+    fn the_special_functions_keep_their_exact_values_and_symmetries() {
+        // the values themselves are compared with SciPy by tests/src/special.rs
         assert!(ln_gamma(1.0).abs() < 1e-15 && ln_gamma(2.0).abs() < 1e-15);
-        for (a, x, v) in [
-            (2.5, 1.0, 0.15085496391539038),
-            (10.0, 6.2, 0.09837933549011063),
-            (10.0, 20.0, 0.9950045876916924),
-            (20.0, 5.0, 3.452135820914455e-7),
-            (0.5, 30.0, 0.9999999999999906),
-        ] {
-            assert!((gamma_p(a, x) / v - 1.0).abs() < 1e-12, "P({a}, {x}) = {} vs {v}", gamma_p(a, x));
-        }
-        for (x, v) in [
-            (1e-3, 6.331539364136149),
-            (0.3, 0.9056766516758468),
-            (2.5, 0.024914917870269736),
-            (50.0, 3.783264029550459e-24),
-        ] {
-            assert!((expint_e1(x) / v - 1.0).abs() < 1e-13, "E1({x})");
-        }
-        for (x, v) in
-            [(0.1, 0.1124629160182849), (1.9, 0.9927904292352575), (2.1, 0.997020533343667), (3.5, 0.9999992569016276)]
-        {
-            assert!((erf(x) - v).abs() < 1e-9, "erf({x})");
+        for x in [0.1, 1.9, 2.1, 3.5] {
             assert_eq!(erf(-x), -erf(x));
         }
-    }
-
-    #[test]
-    fn bessel_i0e_matches_scipy() {
-        // scipy.special.i0e (SciPy 1.11), on both sides of the switch at 60
-        let table = [
-            (0.0, 1.0),
-            (0.5, 0.645_035_270_449_150_1),
-            (1.0, 0.465_759_607_593_640_43),
-            (5.0, 0.183_540_812_609_328_34),
-            (10.0, 0.127_833_337_163_428_6),
-            (30.0, 0.073_145_946_482_237_3),
-            (59.9, 0.051_654_795_368_473_484),
-            (60.1, 0.051_568_411_420_294_53),
-            (100.0, 0.039_944_379_299_096_68),
-            (1e3, 0.012_617_240_455_891_257),
-            (1e5, 0.001_261_567_837_976_776_6),
-        ];
-        for (x, want) in table {
-            let got = bessel_i0e(x);
-            assert!((got / want - 1.0).abs() < 1e-13, "{x}: {got} vs {want}");
-            assert_eq!(bessel_i0e(-x), got);
+        for x in [0.5, 59.9, 60.1, 1e5] {
+            assert_eq!(bessel_i0e(-x), bessel_i0e(x));
         }
-    }
-
-    #[test]
-    #[allow(clippy::unreadable_literal, reason = "the values of SciPy, digit for digit")]
-    fn bessel_j0_against_scipy() {
-        // scipy.special.j0
-        for (x, v) in [
-            (0.0, 1.0),
-            (0.0628, 0.9990142830026578),
-            (1.0, 0.7651976865579665),
-            (2.404825557695773, 0.0),
-            (5.0, -0.1775967713143383),
-            (10.0, -0.2459357644513483),
-            (30.0, -0.08636798358104023),
-            (-3.0, -0.2600519549019335),
-        ] {
-            assert!((bessel_j0(x) - v).abs() < 1e-14, "J0({x}) = {} vs {v}", bessel_j0(x));
-        }
+        assert_eq!(fresnel(0.0), (0.0, 0.0));
+        // C, S → 1/2 at infinity
+        let (c, s) = fresnel(1e4);
+        assert!((c - 0.5).abs() < 1e-4 && (s - 0.5).abs() < 1e-4);
     }
 
     #[test]
@@ -307,32 +247,6 @@ mod tests {
             assert!((hyp1f2(0.5, 1.5, 2.0, z) / v - 1.0).abs() < 1e-6, "z = {z}");
         }
         assert!(hyp1f2(0.5, 1.5, 2.0, -987.0).is_nan());
-    }
-
-    #[test]
-    #[allow(clippy::unreadable_literal, reason = "the values of SciPy, digit for digit")]
-    fn fresnel_against_scipy() {
-        // scipy.special.fresnel 1.x (which returns (S, C)): (x, C, S)
-        let table = [
-            (0.1, 0.09999753262708506, 0.0005235895476122108),
-            (0.5, 0.4923442258714464, 0.06473243285999929),
-            (1.0, 0.779893400376823, 0.4382591473903547),
-            (1.4999, 0.4453535730062187, 0.6975432066559986),
-            (1.5, 0.44526117603982146, 0.697504960082093),
-            (2.0, 0.48825340607534073, 0.34341567836369824),
-            (3.7, 0.5419456621544874, 0.5749803498874729),
-            (10.0, 0.49989869420551575, 0.46816997858488224),
-            (31.4, 0.5006397897427959, 0.51011704529959),
-            (-2.5, -0.45741300964177706, -0.6191817558195929),
-        ];
-        for (x, c, s) in table {
-            let (fc, fs) = fresnel(x);
-            assert!((fc - c).abs() < 1e-14 && (fs - s).abs() < 1e-14, "{x}: ({fc}, {fs}) vs ({c}, {s})");
-        }
-        assert_eq!(fresnel(0.0), (0.0, 0.0));
-        // C, S → 1/2 at infinity
-        let (c, s) = fresnel(1e4);
-        assert!((c - 0.5).abs() < 1e-4 && (s - 0.5).abs() < 1e-4);
     }
 
     #[test]

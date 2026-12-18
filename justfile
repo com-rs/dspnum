@@ -33,9 +33,26 @@ check-tools:
     uvx ruff format --check tools
     python3 tools/api_index.py --check
     python3 tools/api_index.py --duplicates --check
+    python3 tools/correspondence.py --check
 
 # Rewrite every generated file
-regen: api-index
+regen: api-index correspondence
+
+# The versions of NumPy and SciPy that the oracle files of tests/oracle/ are recorded with
+numpy := "2.5.5"
+scipy := "1.18.1"
+
+# Record the outputs of NumPy and SciPy into tests/oracle/ (every module, or those named);
+# uv installs the pinned versions apart from any project environment
+[doc('Record the outputs of NumPy and SciPy into tests/oracle/')]
+oracle *modules:
+    uv run --no-project --python 3.12 --with numpy=={{numpy}} --with scipy=={{scipy}} python tools/record_oracle.py {{modules}}
+
+# Regenerate docs/CORRESPONDENCE.md, every public function of dspnum and its NumPy or
+# SciPy equivalent, from tests/oracle/correspondence.toml
+[doc('Regenerate docs/CORRESPONDENCE.md from tests/oracle/correspondence.toml')]
+correspondence:
+    python3 tools/correspondence.py
 
 # Regenerate docs/API.md, the index of every public item (read it before adding one)
 api-index:

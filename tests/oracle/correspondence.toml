@@ -1,0 +1,828 @@
+# Every public function of dspnum and its equivalent in NumPy or SciPy, with the test of
+# tests/src/ that compares them on the outputs recorded in tests/oracle/ (`[[match]]`),
+# or the reason there is none (`[[none]]`). `python3 tools/correspondence.py --check`
+# (in `just check`) fails on a public function listed nowhere or twice, on an item that
+# no longer exists and on a test that does not exist; `just correspondence` writes
+# docs/CORRESPONDENCE.md from this file.
+#
+# An item is the path of the function, its type before a method
+# (`dspnum_math::fft::Fft::forward`); `test` is `<file of tests/src>::<function>`.
+
+# ------------------------------------------------------------------ dspnum-core
+
+[[none]]
+reason = "The error type and its checks of preconditions: no counterpart in NumPy or SciPy, which raise exceptions."
+items = [
+    "dspnum_core::error::Error::context",
+    "dspnum_core::error::ensure",
+    "dspnum_core::error::ensure_shape",
+    "dspnum_core::error::expect_len",
+    "dspnum_core::error::same_len",
+]
+
+[[none]]
+reason = "xoshiro256** seeded by SplitMix64 is not a generator of NumPy (PCG64, MT19937, Philox, SFC64): the streams are those of the reference implementation of Blackman and Vigna, fixed by the unit tests of rng.rs and by the stored results of comnum (its ADR 0002)."
+items = [
+    "dspnum_core::rng::fnv1a64",
+    "dspnum_core::rng::Rng::new",
+    "dspnum_core::rng::Rng::state",
+    "dspnum_core::rng::Rng::from_state",
+    "dspnum_core::rng::Rng::next_u64",
+    "dspnum_core::rng::Rng::uniform",
+    "dspnum_core::rng::Rng::below",
+    "dspnum_core::rng::Rng::phase",
+    "dspnum_core::rng::Rng::bit",
+    "dspnum_core::rng::Rng::gaussian",
+    "dspnum_core::rng::Rng::complex_gaussian",
+    "dspnum_core::rng::Rng::gamma",
+    "dspnum_core::rng::Rng::shuffle",
+    "dspnum_core::rng::Rng::complex_noise",
+    "dspnum_core::rng::batch_rng",
+    "dspnum_core::rng::member",
+    "dspnum_core::rng::stream",
+]
+
+[[none]]
+reason = "The container of a multi-stream signal: constructors, accessors and the reuse of its storage, which an ndarray of NumPy does by itself."
+items = [
+    "dspnum_core::signal::Signal::new",
+    "dspnum_core::signal::Signal::zeros",
+    "dspnum_core::signal::Signal::from_stream",
+    "dspnum_core::signal::Signal::from_streams",
+    "dspnum_core::signal::Signal::sample_rate",
+    "dspnum_core::signal::Signal::n_streams",
+    "dspnum_core::signal::Signal::len",
+    "dspnum_core::signal::Signal::is_empty",
+    "dspnum_core::signal::Signal::stream",
+    "dspnum_core::signal::Signal::stream_view",
+    "dspnum_core::signal::Signal::stream_mut",
+    "dspnum_core::signal::Signal::to_streams",
+    "dspnum_core::signal::Signal::as_array",
+    "dspnum_core::signal::Signal::as_array_mut",
+    "dspnum_core::signal::Signal::resize",
+    "dspnum_core::signal::Signal::set_stream",
+    "dspnum_core::signal::Signal::assign",
+    "dspnum_core::signal::Signal::set_streams",
+    "dspnum_core::signal::Signal::try_map_streams",
+    "dspnum_core::signal::Signal::map_streams",
+    "dspnum_core::signal::Signal::map_streams_in_place",
+]
+
+[[match]]
+item = "dspnum_core::signal::Signal::power"
+reference = "numpy.mean(abs(x)**2, axis=1)"
+test = "root::the_power_of_the_streams_is_the_numpy_mean_by_row"
+
+[[none]]
+reason = "Decibels and unit newtypes: one-line formulas (10**(x/10), …) that NumPy and SciPy have no function for; the doctest of units.rs and the test decibels_round_trip of dspnum-math check them."
+items = [
+    "dspnum_core::units::db2lin",
+    "dspnum_core::units::lin2db",
+    "dspnum_core::units::db2amp",
+    "dspnum_core::units::amp2db",
+    "dspnum_core::units::db2np",
+    "dspnum_core::units::np2db",
+    "dspnum_core::units::dbm2w",
+    "dspnum_core::units::w2dbm",
+    "dspnum_core::units::Db::to_linear",
+    "dspnum_core::units::Db::from_linear",
+    "dspnum_core::units::Hertz::period",
+    "dspnum_core::units::Seconds::frequency",
+]
+
+# ------------------------------------------------------------------ dspnum-math
+
+[[match]]
+item = "dspnum_math::cis"
+reference = "numpy.exp(1j * theta)"
+test = "root::cis_is_numpy_exp"
+
+[[match]]
+item = "dspnum_math::sinc"
+reference = "numpy.sinc"
+test = "root::sinc_is_numpy_sinc"
+
+[[match]]
+item = "dspnum_math::power"
+reference = "numpy.mean(abs(x)**2)"
+test = "root::power_and_energy_are_the_numpy_means_and_sums"
+
+[[match]]
+item = "dspnum_math::energy"
+reference = "numpy.sum(abs(x)**2)"
+test = "root::power_and_energy_are_the_numpy_means_and_sums"
+
+[[match]]
+item = "dspnum_math::diric"
+reference = "scipy.special.diric"
+test = "root::diric_is_scipy_diric"
+
+[[match]]
+item = "dspnum_math::entropy"
+reference = "scipy.stats.entropy(p, base=2)"
+test = "root::entropy_is_scipy_entropy_in_bits"
+
+[[none]]
+reason = "The peak-to-average power ratio in dB: a formula, no function of NumPy or SciPy (its doctest checks it)."
+items = ["dspnum_math::papr_db"]
+
+[[match]]
+item = "dspnum_math::detection::Roc::auc"
+reference = "scipy.stats.mannwhitneyu(h1, h0).statistic / (n0 n1)"
+test = "detection::the_auc_is_the_mann_whitney_statistic"
+
+[[match]]
+item = "dspnum_math::detection::Roc::from_scores"
+reference = "scipy.stats.mannwhitneyu (through the area under the curve)"
+test = "detection::the_auc_is_the_mann_whitney_statistic"
+
+[[none]]
+reason = "The operating points of an empirical ROC curve are those of sklearn.metrics.roc_curve, outside NumPy and SciPy; the unit tests of detection.rs check them on scores whose curve is known."
+items = ["dspnum_math::detection::Roc::pd_at", "dspnum_math::detection::Roc::threshold_at"]
+
+[[match]]
+item = "dspnum_math::detection::theory_pd"
+reference = "scipy.stats.norm.sf(scipy.stats.norm.isf(pfa) - d)"
+test = "detection::theory_pd_is_that_of_scipy_norm"
+
+[[match]]
+item = "dspnum_math::fft::fft"
+reference = "numpy.fft.fft"
+test = "fft::fft_and_ifft_are_those_of_numpy"
+
+[[match]]
+item = "dspnum_math::fft::ifft"
+reference = "numpy.fft.ifft"
+test = "fft::fft_and_ifft_are_those_of_numpy"
+
+[[match]]
+item = "dspnum_math::fft::plan"
+reference = "numpy.fft.fft and numpy.fft.ifft (through the plan)"
+test = "fft::the_plans_are_numpy_fft_and_ifft"
+
+[[match]]
+item = "dspnum_math::fft::Fft::forward"
+reference = "numpy.fft.fft"
+test = "fft::the_plans_are_numpy_fft_and_ifft"
+
+[[match]]
+item = "dspnum_math::fft::Fft::inverse"
+reference = "numpy.fft.ifft"
+test = "fft::the_plans_are_numpy_fft_and_ifft"
+
+[[none]]
+reason = "Accessors of a plan."
+items = ["dspnum_math::fft::Fft::len", "dspnum_math::fft::Fft::is_empty"]
+
+[[match]]
+item = "dspnum_math::fft::fft_unitary_in_place"
+reference = 'numpy.fft.fft(x, norm="ortho")'
+test = "fft::the_unitary_transforms_are_numpy_ortho"
+
+[[match]]
+item = "dspnum_math::fft::ifft_unitary_in_place"
+reference = 'numpy.fft.ifft(x, norm="ortho")'
+test = "fft::the_unitary_transforms_are_numpy_ortho"
+
+[[match]]
+item = "dspnum_math::fft::plan_f32"
+reference = "numpy.fft.fft of complex64 (through the plan)"
+test = "fft::the_single_precision_plans_are_numpy_on_complex64"
+
+[[match]]
+item = "dspnum_math::fft::FftF32::forward"
+reference = "numpy.fft.fft of complex64"
+test = "fft::the_single_precision_plans_are_numpy_on_complex64"
+
+[[match]]
+item = "dspnum_math::fft::FftF32::inverse_unnormalized"
+reference = "n * numpy.fft.ifft of complex64"
+test = "fft::the_single_precision_plans_are_numpy_on_complex64"
+
+[[match]]
+item = "dspnum_math::fft::fftshift"
+reference = "numpy.fft.fftshift"
+test = "fft::fftshift_fftfreq_and_the_angular_frequencies_are_those_of_numpy"
+
+[[match]]
+item = "dspnum_math::fft::fftfreq"
+reference = "numpy.fft.fftfreq"
+test = "fft::fftshift_fftfreq_and_the_angular_frequencies_are_those_of_numpy"
+
+[[match]]
+item = "dspnum_math::fft::angular_frequencies"
+reference = "2 pi numpy.fft.fftfreq(n, 1 / fs)"
+test = "fft::fftshift_fftfreq_and_the_angular_frequencies_are_those_of_numpy"
+
+[[match]]
+item = "dspnum_math::fft::filter"
+reference = "numpy.fft.ifft(numpy.fft.fft(x) * h)"
+test = "fft::filter_is_the_inverse_transform_of_the_product"
+
+[[none]]
+reason = "The bin of a subcarrier of a block centred on bin 0: integer arithmetic, no function of NumPy; its doctest checks it."
+items = ["dspnum_math::fft::centred_bin"]
+
+[[match]]
+item = "dspnum_math::geometry::dot"
+reference = "numpy.dot"
+test = "geometry::the_vector_operations_are_those_of_numpy"
+
+[[match]]
+item = "dspnum_math::geometry::norm"
+reference = "numpy.linalg.norm"
+test = "geometry::the_vector_operations_are_those_of_numpy"
+
+[[match]]
+item = "dspnum_math::geometry::unit"
+reference = "a / numpy.linalg.norm(a)"
+test = "geometry::the_vector_operations_are_those_of_numpy"
+
+[[match]]
+item = "dspnum_math::geometry::difference"
+reference = "a - b"
+test = "geometry::the_vector_operations_are_those_of_numpy"
+
+[[none]]
+reason = "The unit vector of a zenith and an azimuth: a formula, not a function of NumPy; a unit test of geometry.rs checks its norm."
+items = ["dspnum_math::geometry::from_spherical"]
+
+[[match]]
+item = "dspnum_math::linalg::identity"
+reference = "numpy.eye"
+test = "linalg::the_products_are_those_of_numpy"
+
+[[match]]
+item = "dspnum_math::linalg::hermitian"
+reference = "a.conj().T"
+test = "linalg::the_products_are_those_of_numpy"
+
+[[match]]
+item = "dspnum_math::linalg::matmul"
+reference = "numpy.matmul"
+test = "linalg::the_products_are_those_of_numpy"
+
+[[match]]
+item = "dspnum_math::linalg::matvec"
+reference = "numpy.matmul"
+test = "linalg::the_products_are_those_of_numpy"
+
+[[match]]
+item = "dspnum_math::linalg::gram"
+reference = "a.conj().T @ a"
+test = "linalg::the_products_are_those_of_numpy"
+
+[[match]]
+item = "dspnum_math::linalg::cholesky"
+reference = "numpy.linalg.cholesky"
+test = "linalg::the_hermitian_positive_definite_solvers_are_those_of_numpy_and_scipy"
+
+[[match]]
+item = "dspnum_math::linalg::solve_hpd"
+reference = 'scipy.linalg.solve(a, b, assume_a="pos")'
+test = "linalg::the_hermitian_positive_definite_solvers_are_those_of_numpy_and_scipy"
+
+[[match]]
+item = "dspnum_math::linalg::solve_cholesky"
+reference = "scipy.linalg.cho_solve((l, True), b)"
+test = "linalg::the_hermitian_positive_definite_solvers_are_those_of_numpy_and_scipy"
+
+[[match]]
+item = "dspnum_math::linalg::inverse_hpd"
+reference = "numpy.linalg.inv"
+test = "linalg::the_hermitian_positive_definite_solvers_are_those_of_numpy_and_scipy"
+
+[[match]]
+item = "dspnum_math::linalg::log2_det_hpd"
+reference = "numpy.linalg.slogdet(a)[1] / log(2)"
+test = "linalg::the_hermitian_positive_definite_solvers_are_those_of_numpy_and_scipy"
+
+[[match]]
+item = "dspnum_math::linalg::qr"
+reference = 'numpy.linalg.qr(a, mode="reduced") (up to the phases of the columns)'
+test = "linalg::qr_is_numpy_qr_up_to_the_phases"
+
+[[match]]
+item = "dspnum_math::linalg::svd"
+reference = "numpy.linalg.svd(a, full_matrices=False) (the singular values; the factors up to phases)"
+test = "linalg::the_singular_values_are_those_of_numpy"
+
+[[match]]
+item = "dspnum_math::linalg::eigenvalues"
+reference = "numpy.linalg.eigvals (as a set)"
+test = "linalg::the_eigenvalues_are_those_of_numpy"
+
+[[match]]
+item = "dspnum_math::linalg::solve_tridiagonal"
+reference = "scipy.linalg.solve_banded((1, 1), …)"
+test = "linalg::solve_tridiagonal_is_scipy_solve_banded"
+
+[[match]]
+item = "dspnum_math::linalg::lstsq"
+reference = "numpy.linalg.lstsq"
+test = "linalg::the_least_squares_solvers_are_those_of_numpy_and_scipy"
+
+[[match]]
+item = "dspnum_math::linalg::nnls"
+reference = "scipy.optimize.nnls"
+test = "linalg::the_least_squares_solvers_are_those_of_numpy_and_scipy"
+
+[[match]]
+item = "dspnum_math::linalg::nnls_minimax"
+reference = "scipy.optimize.linprog of the minimax fit (its optimal largest residual)"
+test = "linalg::the_least_squares_solvers_are_those_of_numpy_and_scipy"
+
+[[match]]
+item = "dspnum_math::polynomial::roots"
+reference = "numpy.roots(c[::-1]) (as a set)"
+test = "polynomial::the_roots_are_those_of_numpy"
+
+[[match]]
+item = "dspnum_math::polynomial::complex_roots"
+reference = "numpy.roots(c[::-1]) (as a set)"
+test = "polynomial::the_roots_are_those_of_numpy"
+
+[[match]]
+item = "dspnum_math::polynomial::evaluate"
+reference = "numpy.polyval(c[::-1], z)"
+test = "polynomial::evaluate_is_numpy_polyval"
+
+[[match]]
+item = "dspnum_math::quadrature::trapezoid_uniform"
+reference = "scipy.integrate.trapezoid(v, dx=h)"
+test = "quadrature::the_newton_cotes_rules_are_those_of_scipy"
+
+[[match]]
+item = "dspnum_math::quadrature::simpson"
+reference = "scipy.integrate.simpson on n + 1 points"
+test = "quadrature::the_newton_cotes_rules_are_those_of_scipy"
+
+[[match]]
+item = "dspnum_math::quadrature::try_simpson"
+reference = "scipy.integrate.simpson on n + 1 points"
+test = "quadrature::the_newton_cotes_rules_are_those_of_scipy"
+
+[[none]]
+reason = "The weight of one node of the composite Simpson rule, which simpson and try_simpson use (compared with scipy.integrate.simpson); SciPy exposes no weights."
+items = ["dspnum_math::quadrature::simpson_weight"]
+
+[[match]]
+item = "dspnum_math::quadrature::gauss_hermite"
+reference = "numpy.polynomial.hermite.hermgauss"
+test = "quadrature::the_gauss_rules_are_those_of_numpy"
+
+[[match]]
+item = "dspnum_math::quadrature::gauss_legendre"
+reference = "numpy.polynomial.legendre.leggauss"
+test = "quadrature::the_gauss_rules_are_those_of_numpy"
+
+[[match]]
+item = "dspnum_math::quadrature::gauss_chebyshev"
+reference = "numpy.polynomial.chebyshev.chebgauss"
+test = "quadrature::the_gauss_rules_are_those_of_numpy"
+
+[[none]]
+reason = "The nodes of a real or circular Gaussian noise of a given variance, scaled from gauss_hermite (compared with numpy.polynomial.hermite.hermgauss): no function of NumPy; its doctest checks it."
+items = ["dspnum_math::quadrature::gaussian_nodes"]
+
+[[match]]
+item = "dspnum_math::search::bisect"
+reference = "scipy.optimize.bisect"
+test = "search::the_root_finders_find_the_root_of_scipy"
+
+[[match]]
+item = "dspnum_math::search::regula_falsi"
+reference = "scipy.optimize.brentq (the same root)"
+test = "search::the_root_finders_find_the_root_of_scipy"
+
+[[match]]
+item = "dspnum_math::search::golden_max"
+reference = 'scipy.optimize.minimize_scalar(-f, method="bounded") (the same maximiser)'
+test = "search::golden_max_finds_the_maximiser_of_scipy"
+
+[[match]]
+item = "dspnum_math::search::gcd"
+reference = "numpy.gcd"
+test = "search::gcd_and_argmax_are_those_of_numpy"
+
+[[match]]
+item = "dspnum_math::search::argmax"
+reference = "numpy.argmax, numpy.max"
+test = "search::gcd_and_argmax_are_those_of_numpy"
+
+[[match]]
+item = "dspnum_math::sequences::m_sequence"
+reference = "scipy.signal.max_len_seq(order, taps) (up to a cyclic shift or a reversal)"
+test = "sequences::the_m_sequences_are_those_of_scipy_up_to_a_shift"
+
+[[match]]
+item = "dspnum_math::sequences::lfsr"
+reference = "scipy.signal.max_len_seq (through m_sequence, its register)"
+test = "sequences::the_m_sequences_are_those_of_scipy_up_to_a_shift"
+
+[[match]]
+item = "dspnum_math::sequences::walsh_codes"
+reference = "(1 - scipy.linalg.hadamard(n)) / 2"
+test = "sequences::the_walsh_codes_are_the_rows_of_scipy_hadamard"
+
+[[match]]
+item = "dspnum_math::sequences::periodic_correlation"
+reference = "sum((1 - 2a) numpy.roll(1 - 2b, -l))"
+test = "sequences::the_correlations_are_those_of_numpy"
+
+[[match]]
+item = "dspnum_math::sequences::aperiodic_correlation"
+reference = 'numpy.correlate(1 - 2b, 1 - 2a, "full")'
+test = "sequences::the_correlations_are_those_of_numpy"
+
+[[none]]
+reason = "Codes of spread spectrum that NumPy and SciPy do not have: the unit tests of sequences.rs check the three correlation values of the Gold and small Kasami sets (Gold, IEEE Trans. Inf. Theory 13(4), 1967; Sarwate and Pursley, Proc. IEEE 68(5), 1980) and the unit sidelobes of the Barker codes."
+items = ["dspnum_math::sequences::gold_codes", "dspnum_math::sequences::kasami_codes", "dspnum_math::sequences::barker_code"]
+
+[[none]]
+reason = "The pseudo-random sequence of 3GPP TS 38.211, Sec. 5.2.1: no function of NumPy or SciPy; comnum compares it with py3gpp (its card py3gpp_nr_prbs)."
+items = ["dspnum_math::sequences::gold_3gpp"]
+
+[[none]]
+reason = "The Zadoff–Chu sequences (Chu, IEEE Trans. Inf. Theory 18(4), 1972): no function of NumPy or SciPy; its doctests check the constant amplitude and the zero periodic autocorrelation at a nonzero lag."
+items = ["dspnum_math::sequences::zadoff_chu"]
+
+[[match]]
+item = "dspnum_math::special::erf"
+reference = "scipy.special.erf"
+test = "special::the_error_functions_are_those_of_scipy"
+
+[[match]]
+item = "dspnum_math::special::erfc"
+reference = "scipy.special.erfc"
+test = "special::the_error_functions_are_those_of_scipy"
+
+[[match]]
+item = "dspnum_math::special::erfcinv"
+reference = "scipy.special.erfcinv"
+test = "special::the_error_functions_are_those_of_scipy"
+
+[[match]]
+item = "dspnum_math::special::qfunc"
+reference = "scipy.stats.norm.sf"
+test = "special::the_gaussian_tail_is_scipy_norm"
+
+[[match]]
+item = "dspnum_math::special::qfuncinv"
+reference = "scipy.stats.norm.isf"
+test = "special::the_gaussian_tail_is_scipy_norm"
+
+[[match]]
+item = "dspnum_math::special::normal_pdf"
+reference = "scipy.stats.norm.pdf"
+test = "special::the_gaussian_tail_is_scipy_norm"
+
+[[match]]
+item = "dspnum_math::special::fresnel"
+reference = "scipy.special.fresnel (which returns (S, C))"
+test = "special::fresnel_is_scipy_fresnel"
+
+[[match]]
+item = "dspnum_math::special::bessel_j0"
+reference = "scipy.special.j0"
+test = "special::the_bessel_functions_are_those_of_scipy"
+
+[[match]]
+item = "dspnum_math::special::bessel_i0e"
+reference = "scipy.special.i0e"
+test = "special::the_bessel_functions_are_those_of_scipy"
+
+[[match]]
+item = "dspnum_math::special::bessel_k"
+reference = "scipy.special.kv"
+test = "special::the_bessel_functions_are_those_of_scipy"
+
+[[match]]
+item = "dspnum_math::special::ln_bessel_k"
+reference = "numpy.log(scipy.special.kve(nu, x)) - x"
+test = "special::the_bessel_functions_are_those_of_scipy"
+
+[[match]]
+item = "dspnum_math::special::ln_gamma"
+reference = "scipy.special.gammaln"
+test = "special::the_gamma_and_beta_functions_are_those_of_scipy"
+
+[[match]]
+item = "dspnum_math::special::gamma_p"
+reference = "scipy.special.gammainc"
+test = "special::the_gamma_and_beta_functions_are_those_of_scipy"
+
+[[match]]
+item = "dspnum_math::special::beta_inc"
+reference = "scipy.special.betainc"
+test = "special::the_gamma_and_beta_functions_are_those_of_scipy"
+
+[[match]]
+item = "dspnum_math::special::beta_inv"
+reference = "scipy.special.betaincinv"
+test = "special::the_gamma_and_beta_functions_are_those_of_scipy"
+
+[[match]]
+item = "dspnum_math::special::expint_e1"
+reference = "scipy.special.exp1"
+test = "special::the_gamma_and_beta_functions_are_those_of_scipy"
+
+[[match]]
+item = "dspnum_math::special::ln_binomial_pmf"
+reference = "scipy.stats.binom.logpmf(numpy.arange(n + 1), n, p)"
+test = "special::ln_binomial_pmf_is_scipy_binom_logpmf"
+
+[[match]]
+item = "dspnum_math::special::hermite_h"
+reference = "scipy.special.eval_hermite"
+test = "special::hermite_h_is_scipy_eval_hermite"
+
+[[none]]
+reason = "SciPy has the hypergeometric functions 0F1, 1F1 and 2F1, not 1F2; a unit test of the root of dspnum-math checks it against the series summed with 400 digits."
+items = ["dspnum_math::special::hyp1f2"]
+
+[[match]]
+item = "dspnum_math::stats::Moments::sample"
+reference = "numpy.mean of z^2, |z|^2, z^4, z^2 |z|^2, |z|^4"
+test = "stats::the_moments_are_the_numpy_means"
+
+[[match]]
+item = "dspnum_math::stats::Moments::of_distribution"
+reference = "numpy.sum(p * …) of the same"
+test = "stats::the_moments_are_the_numpy_means"
+
+[[match]]
+item = "dspnum_math::stats::Correlation::between"
+reference = "numpy.vdot(b, a), numpy.vdot(a, a), numpy.vdot(b, b)"
+test = "stats::the_correlation_is_that_of_numpy"
+
+[[match]]
+item = "dspnum_math::stats::Correlation::rho"
+reference = "abs(numpy.vdot(b, a)) / sqrt(numpy.vdot(a, a) numpy.vdot(b, b))"
+test = "stats::the_correlation_is_that_of_numpy"
+
+[[match]]
+item = "dspnum_math::stats::Correlation::rho_squared"
+reference = "the square of the same"
+test = "stats::the_correlation_is_that_of_numpy"
+
+[[match]]
+item = "dspnum_math::stats::quantile"
+reference = 'numpy.quantile(v, p, method="linear")'
+test = "stats::the_quantiles_are_those_of_numpy"
+
+[[match]]
+item = "dspnum_math::stats::quantiles"
+reference = 'numpy.quantile(v, ps, method="linear")'
+test = "stats::the_quantiles_are_those_of_numpy"
+
+[[match]]
+item = "dspnum_math::stats::Line::fit"
+reference = "scipy.stats.linregress"
+test = "stats::the_line_is_scipy_linregress"
+
+[[match]]
+item = "dspnum_math::stats::Line::at"
+reference = "intercept + slope x of scipy.stats.linregress"
+test = "stats::the_line_is_scipy_linregress"
+
+[[match]]
+item = "dspnum_math::stats::ls_gain"
+reference = "numpy.linalg.lstsq(z[:, None], x)"
+test = "stats::ls_gain_is_numpy_lstsq"
+
+# ------------------------------------------------------------------ dspnum-signal
+
+[[none]]
+reason = "The pulses of digital communications (rectangular, NRZ, raised cosine and its root, return-to-zero) and their spectra: SciPy has none of them; the unit tests of filter.rs check the Nyquist property of the pulses and the duty cycle of RZ, and comnum compares pulse_shape with OptiCommPy (tests/oracle/test_oracle.py)."
+items = [
+    "dspnum_signal::filter::PulseShape::from_name",
+    "dspnum_signal::filter::rrc_taps",
+    "dspnum_signal::filter::rc_taps",
+    "dspnum_signal::filter::pulse_shape",
+    "dspnum_signal::filter::raised_cosine_spectrum",
+    "dspnum_signal::filter::rrc_spectrum",
+]
+
+[[match]]
+item = "dspnum_signal::filter::convolve_full"
+reference = "numpy.convolve(x, h)"
+test = "filter::the_convolutions_are_numpy_convolve"
+
+[[match]]
+item = "dspnum_signal::filter::fir_filter"
+reference = 'numpy.convolve(x, h, "same")'
+test = "filter::the_convolutions_are_numpy_convolve"
+
+[[match]]
+item = "dspnum_signal::filter::fir_filter_complex"
+reference = 'numpy.convolve(x, h, "same")'
+test = "filter::the_convolutions_are_numpy_convolve"
+
+[[match]]
+item = "dspnum_signal::filter::fir_filter_real"
+reference = 'numpy.convolve(x, h, "same")'
+test = "filter::the_convolutions_are_numpy_convolve"
+
+[[match]]
+item = "dspnum_signal::filter::Fir::new"
+reference = 'numpy.convolve(x, h, "same") (through Fir::filter)'
+test = "filter::the_convolutions_are_numpy_convolve"
+
+[[match]]
+item = "dspnum_signal::filter::Fir::complex"
+reference = 'numpy.convolve(x, h, "same") (through Fir::filter)'
+test = "filter::the_convolutions_are_numpy_convolve"
+
+[[match]]
+item = "dspnum_signal::filter::Fir::filter"
+reference = 'numpy.convolve(x, h, "same")'
+test = "filter::the_convolutions_are_numpy_convolve"
+
+[[match]]
+item = "dspnum_signal::filter::Fir::filter_into"
+reference = 'numpy.convolve(x, h, "same")'
+test = "filter::the_convolutions_are_numpy_convolve"
+
+[[none]]
+reason = "Accessors and names of the filter types."
+items = [
+    "dspnum_signal::filter::Fir::taps",
+    "dspnum_signal::filter::LowPass::name",
+    "dspnum_signal::filter::Iir::order",
+]
+
+[[match]]
+item = "dspnum_signal::filter::upfirdn"
+reference = "scipy.signal.upfirdn(h, x, up)[(len(h) - 1) // 2 :: down] (the same alignment)"
+test = "filter::upfirdn_is_scipy_upfirdn_with_the_same_alignment"
+
+[[match]]
+item = "dspnum_signal::filter::response_at"
+reference = "scipy.signal.freqz(h, worN=2 pi k / n)"
+test = "filter::response_at_is_scipy_freqz"
+
+[[match]]
+item = "dspnum_signal::filter::moving_average"
+reference = 'numpy.convolve(x, ones(n) / n, "full")[(n - 1) // 2 :][: len(x)]'
+test = "filter::moving_average_and_normalize_energy_are_those_of_numpy"
+
+[[match]]
+item = "dspnum_signal::filter::normalize_energy"
+reference = "h / numpy.linalg.norm(h)"
+test = "filter::moving_average_and_normalize_energy_are_those_of_numpy"
+
+[[none]]
+reason = "The low-pass FIR of OptiCommPy (lowPassFIR: a truncated sinc or a Gaussian, unit DC gain), not scipy.signal.firwin, which windows the sinc; comnum compares it with OptiCommPy (tests/oracle/test_oracle.py)."
+items = ["dspnum_signal::filter::low_pass_fir"]
+
+[[match]]
+item = "dspnum_signal::filter::Iir::butterworth"
+reference = "scipy.signal.butter(order, fc, fs=fs, output='sos')"
+test = "filter::the_iir_filters_are_those_of_scipy"
+
+[[match]]
+item = "dspnum_signal::filter::Iir::bessel"
+reference = "scipy.signal.bessel(order, fc, fs=fs, output='sos', norm='mag')"
+test = "filter::the_iir_filters_are_those_of_scipy"
+
+[[match]]
+item = "dspnum_signal::filter::Iir::gain_at"
+reference = "abs(scipy.signal.sosfreqz(sos, worN=f, fs=fs))"
+test = "filter::the_iir_filters_are_those_of_scipy"
+
+[[match]]
+item = "dspnum_signal::filter::Iir::filter"
+reference = "scipy.signal.sosfilt"
+test = "filter::the_iir_filters_are_those_of_scipy"
+
+[[match]]
+item = "dspnum_signal::phase::unwrap"
+reference = "numpy.unwrap(phi, period=…)"
+test = "phase::unwrap_is_numpy_unwrap"
+
+[[match]]
+item = "dspnum_signal::resample::upsample"
+reference = "y = zeros(len(x) factor); y[::factor] = x"
+test = "resample::up_and_down_sampling_are_numpy_slices"
+
+[[match]]
+item = "dspnum_signal::resample::downsample"
+reference = "x[offset::factor]"
+test = "resample::up_and_down_sampling_are_numpy_slices"
+
+[[match]]
+item = "dspnum_signal::resample::resample_fft"
+reference = "scipy.signal.resample"
+test = "resample::resample_fft_is_scipy_resample"
+
+[[match]]
+item = "dspnum_signal::resample::delay_fft"
+reference = "numpy.fft.ifft(numpy.fft.fft(x) exp(-2j pi f delay))"
+test = "resample::delay_fft_is_the_numpy_phase_ramp"
+
+[[none]]
+reason = "The decimation of OptiCommPy (decimate: keep the phase of largest variance, a simple timing recovery), not scipy.signal.decimate, which low-pass filters; comnum compares it with OptiCommPy (tests/oracle/test_oracle.py)."
+items = ["dspnum_signal::resample::decimate"]
+
+[[match]]
+item = "dspnum_signal::signal::pnorm"
+reference = "x / sqrt(numpy.mean(abs(x)**2))"
+test = "signal::the_normalisations_and_shifts_are_those_of_numpy"
+
+[[match]]
+item = "dspnum_signal::signal::anorm"
+reference = "x / numpy.max(abs(x))"
+test = "signal::the_normalisations_and_shifts_are_those_of_numpy"
+
+[[match]]
+item = "dspnum_signal::signal::freq_shift"
+reference = "x exp(2j pi f n / fs)"
+test = "signal::the_normalisations_and_shifts_are_those_of_numpy"
+
+[[match]]
+item = "dspnum_signal::signal::rotate"
+reference = "x exp(1j omega (n - n0))"
+test = "signal::the_normalisations_and_shifts_are_those_of_numpy"
+
+[[none]]
+reason = "Applies a closure to the envelope in place: an expression of NumPy (x * g(abs(x))), not a function; its doctest checks it."
+items = ["dspnum_signal::signal::map_envelope"]
+
+[[match]]
+item = "dspnum_signal::spectrum::psd"
+reference = 'scipy.signal.welch(x, fs, "hann", nfft, nfft // 2, detrend=False, return_onesided=False), fftshift'
+test = "spectrum::psd_and_periodogram_are_scipy_welch"
+
+[[match]]
+item = "dspnum_signal::spectrum::periodogram"
+reference = 'scipy.signal.welch(x, fs, "boxcar", nfft, 0, detrend=False, return_onesided=False), fftshift'
+test = "spectrum::psd_and_periodogram_are_scipy_welch"
+
+[[match]]
+item = "dspnum_signal::spectrum::welch"
+reference = "scipy.signal.welch"
+test = "spectrum::welch_with_its_options_is_scipy_welch"
+
+[[match]]
+item = "dspnum_signal::spectrum::Welch::new"
+reference = "scipy.signal.welch with the periodic window and noverlap = n // 2"
+test = "spectrum::welch_with_its_options_is_scipy_welch"
+
+[[none]]
+reason = "Accessor of the options."
+items = ["dspnum_signal::spectrum::Welch::segment_len"]
+
+[[match]]
+item = "dspnum_signal::spectrum::csd"
+reference = "scipy.signal.csd"
+test = "spectrum::csd_and_coherence_are_those_of_scipy"
+
+[[match]]
+item = "dspnum_signal::spectrum::coherence"
+reference = "scipy.signal.coherence"
+test = "spectrum::csd_and_coherence_are_those_of_scipy"
+
+[[match]]
+item = "dspnum_signal::window::hann"
+reference = "scipy.signal.windows.hann(n, sym=False)"
+test = "window::the_cosine_sums_are_scipy_get_window"
+
+[[match]]
+item = "dspnum_signal::window::Window::periodic"
+reference = "scipy.signal.get_window(name, n, fftbins=True) (n ≥ 2: SciPy returns [1] for one sample, dspnum the formula)"
+test = "window::the_cosine_sums_are_scipy_get_window"
+
+[[match]]
+item = "dspnum_signal::window::Window::symmetric"
+reference = "scipy.signal.get_window(name, n, fftbins=False) (n ≥ 2)"
+test = "window::the_cosine_sums_are_scipy_get_window"
+
+[[match]]
+item = "dspnum_signal::window::cosine_sum"
+reference = "scipy.signal.windows.general_cosine(n, |a|, sym=False)"
+test = "window::the_cosine_sums_are_scipy_get_window"
+
+[[match]]
+item = "dspnum_signal::window::Window::coefficients"
+reference = "the coefficients of scipy.signal.windows (through Window::periodic)"
+test = "window::the_cosine_sums_are_scipy_get_window"
+
+[[none]]
+reason = "The name of a window."
+items = ["dspnum_signal::window::Window::name"]
+
+[[match]]
+item = "dspnum_signal::window::chebyshev"
+reference = "scipy.signal.windows.chebwin"
+test = "window::chebyshev_is_scipy_chebwin"
+
+[[match]]
+item = "dspnum_signal::window::coherent_gain"
+reference = "numpy.mean(w)"
+test = "window::the_gains_are_the_numpy_sums"
+
+[[match]]
+item = "dspnum_signal::window::enbw_bins"
+reference = "n numpy.sum(w**2) / numpy.sum(w)**2"
+test = "window::the_gains_are_the_numpy_sums"
