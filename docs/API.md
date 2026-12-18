@@ -104,7 +104,7 @@ one layer down, instead of written again (`docs/ARCHITECTURE.md`, placement).
 
 - `struct Fft` — Forward and inverse FFT plans of one length.
 - `struct FftF32` — The forward and inverse plans of one length in single precision, cached per thread
-- `fn plan_f32(n: usize) -> FftF32` — The (cached) single-precision plans of length `n ≥ 1`.
+- `fn plan_f32(n: usize) -> FftF32` — The (cached) single-precision plans of length `n ≥ 1`, each length planned by a
 - `fn FftF32::forward(&self, x: &mut [C32])` — In-place forward transform (unnormalised).
 - `fn FftF32::inverse_unnormalized(&self, x: &mut [C32])` — In-place inverse transform, not divided by `N`.
 - `fn plan(n: usize) -> Fft` — The (cached) plans of length `n ≥ 1`.

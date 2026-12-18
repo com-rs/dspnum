@@ -6,6 +6,8 @@
 //! and of OptiCommPy. Plans are cached per thread by [`plan`], so creating an `Fft` for
 //! a length already seen costs nothing, and the work space of the transforms is kept per
 //! thread next to them: a transform allocates nothing once its length has been seen.
+//! Each length is planned on its own, so that the bits of a transform depend on its
+//! length and on the processor, never on the lengths a thread planned before.
 //! [`fftfreq`] and [`angular_frequencies`] give
 //! the frequency of every bin in the same order, [`fftshift`] reorders a spectrum by
 //! increasing frequency and [`centred_bin`] maps centred subcarriers to bins. The
@@ -46,12 +48,13 @@ impl std::fmt::Debug for Fft {
 }
 
 thread_local! {
-    static PLANS: RefCell<(FftPlanner<f64>, HashMap<usize, Fft>)> = RefCell::new((FftPlanner::new(), HashMap::new()));
+    // the plans of this thread, by length; each length is planned by a planner of its
+    // own (see `plan`)
+    static PLANS: RefCell<HashMap<usize, Fft>> = RefCell::new(HashMap::new());
     // the work space of the transforms of this thread, grown to the largest length seen
     static SCRATCH: RefCell<Vec<C64>> = const { RefCell::new(Vec::new()) };
     // the same in single precision, for the solver `nlse::SplitStepF32`
-    static PLANS_F32: RefCell<(FftPlanner<f32>, HashMap<usize, FftF32>)> =
-        RefCell::new((FftPlanner::new(), HashMap::new()));
+    static PLANS_F32: RefCell<HashMap<usize, FftF32>> = RefCell::new(HashMap::new());
     static SCRATCH_F32: RefCell<Vec<C32>> = const { RefCell::new(Vec::new()) };
 }
 
@@ -81,14 +84,15 @@ pub struct FftF32 {
     scratch: usize,
 }
 
-/// The (cached) single-precision plans of length `n ≥ 1`.
+/// The (cached) single-precision plans of length `n ≥ 1`, each length planned by a
+/// planner of its own as in [`plan`].
 pub fn plan_f32(n: usize) -> FftF32 {
     PLANS_F32.with(|cell| {
-        let mut guard = cell.borrow_mut();
-        let (planner, cache) = &mut *guard;
+        let mut cache = cell.borrow_mut();
         if let Some(p) = cache.get(&n) {
             return p.clone();
         }
+        let mut planner = FftPlanner::new();
         let (fwd, inv) = (planner.plan_fft_forward(n), planner.plan_fft_inverse(n));
         let scratch = fwd.get_inplace_scratch_len().max(inv.get_inplace_scratch_len());
         let p = FftF32 { fwd, inv, scratch };
@@ -124,14 +128,20 @@ impl FftF32 {
 }
 
 /// The (cached) plans of length `n ≥ 1`.
+///
+/// Every length is planned by a planner of its own, so that its plan, and the last bits
+/// of its transforms, depend on the length and on the processor only, not on the lengths
+/// this thread planned before: the AVX planner of `rustfft` (x86) builds a new length on
+/// the transforms it holds already, so that a shared planner gave two threads with
+/// different histories two algorithms for the same length.
 pub fn plan(n: usize) -> Fft {
     assert!(n >= 1, "FFT length must be positive");
     PLANS.with(|cell| {
-        let mut guard = cell.borrow_mut();
-        let (planner, cache) = &mut *guard;
+        let mut cache = cell.borrow_mut();
         if let Some(p) = cache.get(&n) {
             return p.clone();
         }
+        let mut planner = FftPlanner::new();
         let (fwd, inv) = (planner.plan_fft_forward(n), planner.plan_fft_inverse(n));
         let (fwd_scratch, inv_scratch) = (fwd.get_inplace_scratch_len(), inv.get_inplace_scratch_len());
         let p = Fft { n, fwd, inv, fwd_scratch, inv_scratch };
@@ -306,6 +316,37 @@ pub fn angular_frequencies(n: usize, fs: f64) -> Vec<f64> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // the bits of a transform depend on its length only, not on the lengths the thread
+    // planned before (rustfft's AVX planner, on x86, builds a length on the transforms it
+    // holds: a planner shared by the lengths made the result depend on the history)
+    #[test]
+    fn a_transform_does_not_depend_on_the_lengths_planned_before() {
+        let lengths = [8192, 6000, 1031, 360];
+        let run = |history: Vec<usize>| {
+            std::thread::spawn(move || {
+                for n in history {
+                    plan(n);
+                    plan_f32(n);
+                }
+                lengths
+                    .iter()
+                    .map(|&n| {
+                        let x: Vec<C64> =
+                            (0..n).map(|k| C64::new((k as f64 * 0.37).sin(), (k as f64 * 1.3).cos())).collect();
+                        let mut y: Vec<C32> = x.iter().map(|v| C32::new(v.re as f32, v.im as f32)).collect();
+                        plan_f32(n).forward(&mut y);
+                        (fft(&x), ifft(&x), y)
+                    })
+                    .collect::<Vec<_>>()
+            })
+            .join()
+            .unwrap()
+        };
+        let fresh = run(vec![]);
+        let busy = run((1..=13).map(|e| 1 << e).chain([3, 5, 12, 15, 24, 100, 125, 1000, 2048 * 3, 4000]).collect());
+        assert!(fresh == busy, "the transforms changed with the history of the thread");
+    }
 
     // the transforms with the work space of the thread give the bits of rustfft's own
     // `process` (which allocates its work space), for powers of two, primes (Bluestein,
