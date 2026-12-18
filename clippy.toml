@@ -1,0 +1,8 @@
+# Configuration of the workspace lints (the exceptions are those of comnum).
+
+# unwrap/expect are denied in library code, allowed in tests
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+
+# proper names of the documentation, not code
+doc-valid-idents = ["NumPy", "SciPy", "SplitMix64", "KaTeX", "MathJax", "OptiCommPy", "MATLAB", "McNeil", ".."]

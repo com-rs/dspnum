@@ -1,0 +1,68 @@
+[workspace]
+resolver = "3"
+# the layers of docs/ARCHITECTURE.md, bottom-up; dependencies point downward only
+members = [
+    # layer 0: the vocabulary
+    "crates/dspnum-core",
+    # layer 1: numerical methods
+    "crates/dspnum-math",
+    # layer 2: signal processing
+    "crates/dspnum-signal",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"          # MSRV, tested in CI
+license = "MIT OR Apache-2.0"
+authors = ["Vincent Choqueuse <vincent.choqueuse@gmail.com>"]
+categories = ["science", "mathematics"]
+
+[workspace.dependencies]
+# the crates of the workspace (one version, released together)
+dspnum-core = { path = "crates/dspnum-core", version = "0.1.0" }
+dspnum-math = { path = "crates/dspnum-math", version = "0.1.0" }
+dspnum-signal = { path = "crates/dspnum-signal", version = "0.1.0" }
+# third-party: these four only (docs/adr/0001-birth.md)
+num-complex = "0.4"
+ndarray = "0.16"
+rustfft = "6.2"
+thiserror = "2"
+
+[workspace.lints.rust]
+missing_docs = "warn"
+unsafe_code = "forbid"
+unreachable_pub = "warn"
+
+[workspace.lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+cast_precision_loss = "allow"  # usize -> f64 is pervasive in numeric code
+unwrap_used = "deny"
+expect_used = "warn"
+allow_attributes_without_reason = "warn"
+# numeric-code exceptions to `pedantic`, recorded in comnum's docs/adr/0005-lint-exceptions.md
+cast_possible_truncation = "allow"
+cast_sign_loss = "allow"
+cast_possible_wrap = "allow"
+cast_lossless = "allow"
+similar_names = "allow"
+many_single_char_names = "allow"
+module_name_repetitions = "allow"
+needless_range_loop = "allow"
+float_cmp = "allow"
+too_many_lines = "allow"
+too_many_arguments = "allow"
+suboptimal_flops = "allow"     # mul_add changes the rounding of published results
+manual_midpoint = "allow"      # f64::midpoint changes the rounding of published results
+must_use_candidate = "allow"
+return_self_not_must_use = "allow"
+missing_panics_doc = "allow"
+naive_bytecount = "allow"      # suggests an extra dependency for test code
+
+[profile.release]
+opt-level = 3
+codegen-units = 1
+lto = "fat"
+
+[profile.test]
+opt-level = 2

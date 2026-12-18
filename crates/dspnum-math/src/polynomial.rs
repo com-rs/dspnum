@@ -35,15 +35,15 @@
 //!
 //! # Examples
 //! ```
-//! use comnum_math::polynomial::{complex_roots, evaluate};
-//! use comnum_math::C64;
+//! use dspnum_math::polynomial::{complex_roots, evaluate};
+//! use dspnum_math::C64;
 //! // z² + 1 = (z − j)(z + j)
 //! let c = [C64::new(1.0, 0.0), C64::new(0.0, 0.0), C64::new(1.0, 0.0)];
 //! for z in complex_roots(&c)? {
 //!     assert!((z.norm() - 1.0).abs() < 1e-12 && z.re.abs() < 1e-12);
 //!     assert!(evaluate(&c, z).norm() < 1e-12);
 //! }
-//! # Ok::<(), comnum_core::Error>(())
+//! # Ok::<(), dspnum_core::Error>(())
 //! ```
 //!
 //! # References
@@ -57,7 +57,7 @@
 
 use crate::C64;
 use crate::linalg::{CMat, hessenberg_eigenvalues};
-use comnum_core::{Error, Result, ensure};
+use dspnum_core::{Error, Result, ensure};
 
 /// The value of $\sum_{k} c_{k} z^{k}$ at `z` (Horner).
 fn horner(coeffs: &[f64], z: C64) -> C64 {
@@ -69,17 +69,17 @@ fn horner(coeffs: &[f64], z: C64) -> C64 {
 /// tolerance of the iteration ($10^{-12}$ relative, then polished).
 ///
 /// # Errors
-/// [`comnum_core::Error::Config`] for a degree below 1 or a zero leading coefficient,
-/// [`comnum_core::Error::Numerical`] if the iteration does not converge in 500 steps.
+/// [`dspnum_core::Error::Config`] for a degree below 1 or a zero leading coefficient,
+/// [`dspnum_core::Error::Numerical`] if the iteration does not converge in 500 steps.
 ///
 /// # Examples
 /// ```
-/// use comnum_math::polynomial::roots;
+/// use dspnum_math::polynomial::roots;
 /// // x² - 3x + 2 = (x - 1)(x - 2)
 /// let mut r: Vec<f64> = roots(&[2.0, -3.0, 1.0])?.iter().map(|z| z.re).collect();
 /// r.sort_by(f64::total_cmp);
 /// assert!((r[0] - 1.0).abs() < 1e-12 && (r[1] - 2.0).abs() < 1e-12);
-/// # Ok::<(), comnum_core::Error>(())
+/// # Ok::<(), dspnum_core::Error>(())
 /// ```
 pub fn roots(coeffs: &[f64]) -> Result<Vec<C64>> {
     let n = coeffs.len().saturating_sub(1);

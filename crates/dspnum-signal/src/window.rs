@@ -33,7 +33,7 @@
 //!
 //! # Examples
 //! ```
-//! use comnum_dsp::window::{hann, Window};
+//! use dspnum_signal::window::{hann, Window};
 //! let w = hann(8);
 //! assert_eq!(w[0], 0.0);
 //! assert!((w[4] - 1.0).abs() < 1e-15);
@@ -52,8 +52,8 @@
 //!    functions and some new flat-top windows," Max-Planck-Institut für
 //!    Gravitationsphysik, 2002 (the ENBW and the coherent gain, Sec. 7–8).
 
-use comnum_core::{Error, Result};
-use comnum_math::C64;
+use dspnum_core::{Error, Result};
+use dspnum_math::C64;
 use std::f64::consts::PI;
 
 /// The periodic Hann window of length `n`.
@@ -68,7 +68,7 @@ pub fn hann(n: usize) -> Vec<f64> {
 ///
 /// # Examples
 /// ```
-/// use comnum_dsp::window::chebyshev;
+/// use dspnum_signal::window::chebyshev;
 /// let w = chebyshev(7, 40.0);
 /// assert!((w[0] - 0.159_410_69).abs() < 1e-8 && (w[3] - 1.0).abs() < 1e-15);
 /// assert!((w[0] - w[6]).abs() < 1e-15);
@@ -78,7 +78,7 @@ pub fn chebyshev(n: usize, attenuation_db: f64) -> Vec<f64> {
         return vec![1.0; n];
     }
     let order = (n - 1) as f64;
-    let beta = ((comnum_math::db2amp(attenuation_db.abs())).acosh() / order).cosh();
+    let beta = ((dspnum_math::db2amp(attenuation_db.abs())).acosh() / order).cosh();
     let odd = n % 2 == 1;
     let p: Vec<C64> = (0..n)
         .map(|k| {
@@ -90,10 +90,10 @@ pub fn chebyshev(n: usize, attenuation_db: f64) -> Vec<f64> {
             } else {
                 (order * x.acos()).cos()
             };
-            if odd { C64::new(t, 0.0) } else { comnum_math::cis(PI * k as f64 / n as f64) * t }
+            if odd { C64::new(t, 0.0) } else { dspnum_math::cis(PI * k as f64 / n as f64) * t }
         })
         .collect();
-    let w: Vec<f64> = comnum_math::fft::fft(&p).iter().map(|v| v.re).collect();
+    let w: Vec<f64> = dspnum_math::fft::fft(&p).iter().map(|v| v.re).collect();
     let full: Vec<f64> = if odd {
         let half = n.div_ceil(2);
         w[1..half].iter().rev().chain(&w[..half]).copied().collect()
@@ -111,7 +111,7 @@ pub fn chebyshev(n: usize, attenuation_db: f64) -> Vec<f64> {
 ///
 /// # Examples
 /// ```
-/// use comnum_dsp::window::cosine_sum;
+/// use dspnum_signal::window::cosine_sum;
 /// let hann = cosine_sum(&[0.5, -0.5], 5, 4.0);
 /// assert_eq!(hann[0], 0.0);
 /// assert!((hann[2] - 1.0).abs() < 1e-15);
@@ -215,7 +215,7 @@ pub fn coherent_gain(w: &[f64]) -> f64 {
 ///
 /// # Examples
 /// ```
-/// use comnum_dsp::window::{enbw_bins, Window};
+/// use dspnum_signal::window::{enbw_bins, Window};
 /// assert!((enbw_bins(&Window::Hann.periodic(64)) - 1.5).abs() < 1e-12);
 /// assert_eq!(enbw_bins(&[1.0; 8]), 1.0);
 /// ```
@@ -227,7 +227,7 @@ pub fn enbw_bins(w: &[f64]) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use comnum_math::cis;
+    use dspnum_math::cis;
 
     #[test]
     #[allow(clippy::unreadable_literal, reason = "the values of SciPy, digit for digit")]
@@ -290,9 +290,9 @@ mod tests {
         let w = Window::FlatTop.periodic(n);
         for offset in [0.0, 0.25, 0.5] {
             let x: Vec<C64> = (0..n).map(|k| cis(2.0 * PI * (20.0 + offset) * k as f64 / n as f64) * w[k]).collect();
-            let peak = comnum_math::fft::fft(&x).iter().map(|v| v.norm()).fold(0.0, f64::max);
+            let peak = dspnum_math::fft::fft(&x).iter().map(|v| v.norm()).fold(0.0, f64::max);
             let amp = peak / (n as f64 * coherent_gain(&w));
-            assert!(comnum_math::amp2db(amp).abs() < 0.01, "{offset}: {amp}");
+            assert!(dspnum_math::amp2db(amp).abs() < 0.01, "{offset}: {amp}");
         }
         for w in ALL {
             assert_eq!(w.name().parse::<Window>().unwrap(), w);

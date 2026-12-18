@@ -1,0 +1,11 @@
+target/
+__pycache__/
+.venv/
+.ruff_cache/
+# the standards and papers of references/ are not redistributable
+references/
+*.pdf
+*.PDF
+.DS_Store
+.claude/
+dist/

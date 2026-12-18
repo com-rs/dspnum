@@ -1,0 +1,13 @@
+# The public names defined in several modules that are accepted, with the number of
+# modules (files) that define each and the reason it is not a copy.
+#
+# `python3 tools/api_index.py --duplicates --check` (in `just check`) fails on a name
+# defined in several modules that is not listed here, and on a listed name defined in
+# more modules than its count: factor the code into one kernel, or add the name (raise
+# its count) with the reason it is not a copy. It also fails when a count is too high.
+#
+#   name                 modules  # reason
+
+filter                  2  # fft::filter (circular, by a frequency response) / Fir::filter (linear FIR)
+power                   2  # dspnum_math::power (a slice) / Signal::power (per stream; dspnum-core cannot depend on dspnum-math, a crate above it)
+stream                  2  # dspnum_core::rng::stream (a generator) / Signal::stream (a slice of a signal)

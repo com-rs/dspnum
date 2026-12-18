@@ -8,7 +8,7 @@
 //! Monte Carlo campaigns never share a generator between trials: [`stream`] derives an
 //! independent generator from `(base_seed, experiment, condition, trial)`, so a trial is
 //! reproducible on its own, whatever the number of threads and the order in which the
-//! trials run (see the crate `comnum-sim`).
+//! trials run.
 //!
 //! # Mathematics
 //!
@@ -24,7 +24,7 @@
 //!
 //! # Examples
 //! ```
-//! use comnum_core::rng::{stream, Rng};
+//! use dspnum_core::rng::{stream, Rng};
 //! let mut a = Rng::new(42);
 //! let mut b = Rng::new(42);
 //! assert_eq!(a.next_u64(), b.next_u64());
@@ -132,7 +132,7 @@ impl Rng {
     ///
     /// # Examples
     /// ```
-    /// use comnum_core::rng::Rng;
+    /// use dspnum_core::rng::Rng;
     /// let mut r = Rng::new(1);
     /// assert!((0..1000).map(|_| r.phase()).all(|p| (-std::f64::consts::PI..std::f64::consts::PI).contains(&p)));
     /// ```
@@ -172,7 +172,7 @@ impl Rng {
     ///
     /// # Examples
     /// ```
-    /// use comnum_core::rng::Rng;
+    /// use dspnum_core::rng::Rng;
     /// let mut r = Rng::new(1);
     /// let n = 100_000;
     /// let mean = (0..n).map(|_| r.gamma(2.5)).sum::<f64>() / n as f64;
@@ -208,7 +208,7 @@ impl Rng {
     ///
     /// # Examples
     /// ```
-    /// use comnum_core::rng::Rng;
+    /// use dspnum_core::rng::Rng;
     /// let mut v: Vec<usize> = (0..10).collect();
     /// Rng::new(3).shuffle(&mut v);
     /// let mut sorted = v.clone();
@@ -232,7 +232,7 @@ impl Rng {
 ///
 /// A concrete type rather than a generic parameter, so that the block traits stay
 /// object-safe and every call is monomorphic. It is [`Rng`] (xoshiro256\*\*), see
-/// `docs/adr/0002-keep-xoshiro-rng.md`.
+/// ADR 0002 of comnum, carried over by `docs/adr/0001-birth.md`.
 pub type SimRng = Rng;
 
 /// An independent, reproducible generator for one batch of frames.
@@ -242,7 +242,7 @@ pub type SimRng = Rng;
 ///
 /// # Examples
 /// ```
-/// use comnum_core::rng::batch_rng;
+/// use dspnum_core::rng::batch_rng;
 /// assert_eq!(batch_rng(42, 3).next_u64(), batch_rng(42, 3).next_u64());
 /// assert_ne!(batch_rng(42, 3).next_u64(), batch_rng(42, 4).next_u64());
 /// ```
@@ -258,7 +258,7 @@ pub fn batch_rng(master_seed: u64, batch: u64) -> SimRng {
 ///
 /// # Examples
 /// ```
-/// use comnum_core::rng::member;
+/// use dspnum_core::rng::member;
 /// assert_eq!(member(7, 3).next_u64(), member(7, 3).next_u64());
 /// assert_ne!(member(7, 3).next_u64(), member(7, 4).next_u64());
 /// ```

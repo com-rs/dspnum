@@ -14,7 +14,7 @@ const NEGLIGIBLE_WEIGHT: f64 = 1e-300;
 ///
 /// # Examples
 /// ```
-/// use comnum_math::trapezoid_uniform;
+/// use dspnum_math::trapezoid_uniform;
 /// assert_eq!(trapezoid_uniform(&[1.0, 2.0, 3.0], 0.5), 2.0);
 /// assert_eq!(trapezoid_uniform(&[4.0], 1.0), 0.0);
 /// ```
@@ -30,7 +30,7 @@ pub fn trapezoid_uniform(values: &[f64], h: f64) -> f64 {
 ///
 /// # Examples
 /// ```
-/// use comnum_math::simpson;
+/// use dspnum_math::simpson;
 /// assert!((simpson(|t| t * t * t, 0.0, 2.0, 2) - 4.0).abs() < 1e-15);
 /// assert!((simpson(f64::sin, 0.0, std::f64::consts::PI, 200) - 2.0).abs() < 1e-8);
 /// ```
@@ -45,7 +45,7 @@ pub fn simpson(f: impl Fn(f64) -> f64, a: f64, b: f64, n: usize) -> f64 {
 ///
 /// # Examples
 /// ```
-/// use comnum_math::try_simpson;
+/// use dspnum_math::try_simpson;
 /// let v: Result<f64, String> = try_simpson(|t| Ok(t * t), 0.0, 3.0, 4);
 /// assert!((v.unwrap() - 9.0).abs() < 1e-14);
 /// let e: Result<f64, String> = try_simpson(|t| if t > 1.0 { Err("beyond 1".into()) } else { Ok(t) }, 0.0, 2.0, 4);
@@ -91,7 +91,7 @@ pub fn simpson_weight(k: usize, n: usize) -> f64 {
 ///
 /// # Examples
 /// ```
-/// use comnum_math::gauss_hermite;
+/// use dspnum_math::gauss_hermite;
 /// let (t, w) = gauss_hermite(20);
 /// let pi = std::f64::consts::PI;
 /// assert!((w.iter().sum::<f64>() - pi.sqrt()).abs() < 1e-12);
@@ -216,7 +216,7 @@ pub(crate) fn gauss_hermite_large(n: usize) -> (Vec<f64>, Vec<f64>) {
 ///
 /// # Examples
 /// ```
-/// use comnum_math::gauss_legendre;
+/// use dspnum_math::gauss_legendre;
 /// let (t, w) = gauss_legendre(5);
 /// assert!((w.iter().sum::<f64>() - 2.0).abs() < 1e-14);
 /// // exact for t⁸: 2/9
@@ -262,7 +262,7 @@ pub fn gauss_legendre(n: usize) -> (Vec<f64>, Vec<f64>) {
 ///
 /// # Examples
 /// ```
-/// use comnum_math::gauss_chebyshev;
+/// use dspnum_math::gauss_chebyshev;
 /// let (x, w) = gauss_chebyshev(8);
 /// // the integral of x^2 / sqrt(1 - x^2) on [-1, 1] is pi/2
 /// let i: f64 = x.iter().zip(&w).map(|(x, w)| w * x * x).sum();
@@ -280,7 +280,7 @@ pub fn gauss_chebyshev(n: usize) -> (Vec<f64>, Vec<f64>) {
 ///
 /// # Examples
 /// ```
-/// use comnum_math::gaussian_nodes;
+/// use dspnum_math::gaussian_nodes;
 /// // E|W|² = σ² for W ~ CN(0, σ²); E W² = σ² for W ~ N(0, σ²)
 /// for complex in [true, false] {
 ///     let m2: f64 = gaussian_nodes(0.3, complex, 16).iter().map(|(w, p)| p * w.norm_sqr()).sum();

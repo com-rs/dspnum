@@ -13,8 +13,8 @@
 //!
 //! # Examples
 //! ```
-//! use comnum_math::fft::{fft, ifft, fftfreq};
-//! use comnum_math::C64;
+//! use dspnum_math::fft::{fft, ifft, fftfreq};
+//! use dspnum_math::C64;
 //! let x: Vec<C64> = (0..8).map(|n| C64::new(n as f64, 0.0)).collect();
 //! let y = ifft(&fft(&x));
 //! assert!(x.iter().zip(&y).all(|(a, b)| (a - b).norm() < 1e-12));
@@ -72,17 +72,17 @@ fn with_scratch(len: usize, f: impl FnOnce(&mut [C64])) {
 }
 
 /// The forward and inverse plans of one length in single precision, cached per thread
-/// with their work space as [`Fft`]; both transforms are unnormalised (the solver
-/// `nlse::SplitStepF32` folds the `1/N` into its linear step).
+/// with their work space as [`Fft`]; both transforms are unnormalised (a caller that
+/// applies a linear operator between them folds the `1/N` into it).
 #[derive(Clone)]
-pub(crate) struct FftF32 {
+pub struct FftF32 {
     fwd: Arc<dyn rustfft::Fft<f32>>,
     inv: Arc<dyn rustfft::Fft<f32>>,
     scratch: usize,
 }
 
 /// The (cached) single-precision plans of length `n ≥ 1`.
-pub(crate) fn plan_f32(n: usize) -> FftF32 {
+pub fn plan_f32(n: usize) -> FftF32 {
     PLANS_F32.with(|cell| {
         let mut guard = cell.borrow_mut();
         let (planner, cache) = &mut *guard;
@@ -113,12 +113,12 @@ impl FftF32 {
     }
 
     /// In-place forward transform (unnormalised).
-    pub(crate) fn forward(&self, x: &mut [C32]) {
+    pub fn forward(&self, x: &mut [C32]) {
         self.with_scratch(|s| self.fwd.process_with_scratch(x, s));
     }
 
     /// In-place inverse transform, not divided by `N`.
-    pub(crate) fn inverse_unnormalized(&self, x: &mut [C32]) {
+    pub fn inverse_unnormalized(&self, x: &mut [C32]) {
         self.with_scratch(|s| self.inv.process_with_scratch(x, s));
     }
 }
@@ -197,7 +197,7 @@ pub fn ifft(x: &[C64]) -> Vec<C64> {
 ///
 /// # Examples
 /// ```
-/// use comnum_math::{C64, energy, fft};
+/// use dspnum_math::{C64, energy, fft};
 /// let mut x = vec![C64::new(1.0, 0.0), C64::new(0.0, 2.0), C64::new(-1.0, 1.0)];
 /// let e = energy(&x);
 /// fft::fft_unitary_in_place(&mut x);
@@ -233,7 +233,7 @@ pub fn ifft_unitary_in_place(x: &mut [C64]) {
 ///
 /// # Examples
 /// ```
-/// use comnum_math::fft::centred_bin;
+/// use dspnum_math::fft::centred_bin;
 /// // four subcarriers on a grid of eight: bins 6, 7, 0, 1
 /// assert_eq!((0..4).map(|i| centred_bin(i, 4, 8)).collect::<Vec<_>>(), [6, 7, 0, 1]);
 /// ```
@@ -246,7 +246,7 @@ pub fn centred_bin(i: usize, k: usize, n: usize) -> usize {
 ///
 /// # Examples
 /// ```
-/// use comnum_math::fft::fftshift;
+/// use dspnum_math::fft::fftshift;
 /// assert_eq!(fftshift(&[0, 1, 2, -2, -1]), [-2, -1, 0, 1, 2]);
 /// assert_eq!(fftshift(&[0, 1, -2, -1]), [-2, -1, 0, 1]);
 /// ```
@@ -264,10 +264,10 @@ pub fn fftshift<T: Copy>(x: &[T]) -> Vec<T> {
 ///
 /// # Examples
 /// ```
-/// use comnum_math::{C64, fft};
+/// use dspnum_math::{C64, fft};
 /// // a delay of one sample: H_k = e^{-j2πk/N}
 /// let x = vec![C64::new(1.0, 0.0), C64::new(2.0, 0.0), C64::new(3.0, 0.0), C64::new(4.0, 0.0)];
-/// let h = (0..4).map(|k| comnum_math::cis(-std::f64::consts::TAU * k as f64 / 4.0));
+/// let h = (0..4).map(|k| dspnum_math::cis(-std::f64::consts::TAU * k as f64 / 4.0));
 /// let y = fft::filter(&x, h);
 /// assert!((y[1] - x[0]).norm() < 1e-12 && (y[0] - x[3]).norm() < 1e-12);
 /// ```

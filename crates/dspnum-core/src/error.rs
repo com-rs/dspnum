@@ -1,17 +1,18 @@
-//! The error type of comnum.
+//! The error type of dspnum.
 //!
 //! Every fallible function returns [`Result<T>`], whose error says what kind of mistake
 //! was made: an invalid configuration (a parameter out of its domain), inconsistent
 //! sizes, a numerical failure (a non-finite value, a singular system), a missing value
 //! in a simulation condition, or an input/output error.
 //!
-//! The crates of layers 0 to 4 share this one enum, re-exported as `comnum::Error`, so
+//! Every crate of dspnum, and the libraries built on it (comnum re-exports it as
+//! `comnum::Error`), share this one enum, so
 //! that `?` composes across blocks of different crates inside a simulation trial (see
-//! `docs/adr/0003-shared-error-type.md`).
+//! `docs/adr/0001-birth.md`, which carries over ADR 0003 of comnum).
 //!
 //! # Examples
 //! ```
-//! use comnum_core::{ensure, Error};
+//! use dspnum_core::{ensure, Error};
 //! let err = ensure(false, || "order must be a power of two, got 6".into()).unwrap_err();
 //! assert!(matches!(err, Error::Config(_)));
 //! assert_eq!(err.context("qam").to_string(), "invalid configuration: qam: order must be a power of two, got 6");
@@ -19,7 +20,7 @@
 
 use std::fmt;
 
-/// The error of every fallible operation of comnum.
+/// The error of every fallible operation of dspnum.
 #[derive(Debug, thiserror::Error)]
 #[non_exhaustive]
 pub enum Error {
@@ -40,7 +41,7 @@ pub enum Error {
     Io(#[from] std::io::Error),
 }
 
-/// `Result` with the error type of comnum.
+/// `Result` with the error type of dspnum.
 pub type Result<T> = std::result::Result<T, Error>;
 
 impl Error {
@@ -74,7 +75,7 @@ pub fn ensure(ok: bool, msg: impl FnOnce() -> String) -> Result<()> {
 ///
 /// # Examples
 /// ```
-/// use comnum_core::{ensure_shape, Error};
+/// use dspnum_core::{ensure_shape, Error};
 /// let err = ensure_shape(false, || "3 rows for a code of 2 outputs".into()).unwrap_err();
 /// assert!(matches!(err, Error::Shape(_)));
 /// assert_eq!(err.to_string(), "inconsistent shapes: 3 rows for a code of 2 outputs");

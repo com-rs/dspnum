@@ -7,7 +7,7 @@
 //!
 //! # Examples
 //! ```
-//! use comnum_math::geometry::{difference, dot, norm, unit};
+//! use dspnum_math::geometry::{difference, dot, norm, unit};
 //! let (a, b) = ([1.0, 2.0, 2.0], [1.0, 0.0, 0.0]);
 //! assert_eq!(dot(a, b), 1.0);
 //! assert_eq!(norm(a), 3.0);
@@ -60,7 +60,7 @@ pub fn unit(a: Vec3) -> Option<Vec3> {
 ///
 /// # Examples
 /// ```
-/// use comnum_math::geometry::from_spherical;
+/// use dspnum_math::geometry::from_spherical;
 /// use std::f64::consts::FRAC_PI_2;
 /// assert_eq!(from_spherical(0.0, 1.0), [0.0, 0.0, 1.0]);
 /// let y = from_spherical(FRAC_PI_2, FRAC_PI_2);

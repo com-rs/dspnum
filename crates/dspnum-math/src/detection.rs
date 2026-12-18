@@ -30,14 +30,14 @@
 //!
 //! # Examples
 //! ```
-//! use comnum_metrics::detection::{theory_pd, Roc};
-//! use comnum_core::rng::Rng;
+//! use dspnum_math::detection::{theory_pd, Roc};
+//! use dspnum_core::rng::Rng;
 //! let mut rng = Rng::new(1);
 //! let h0: Vec<f64> = (0..20_000).map(|_| rng.gaussian()).collect();
 //! let h1: Vec<f64> = (0..20_000).map(|_| 2.0 + rng.gaussian()).collect();
 //! let roc = Roc::from_scores(&h0, &h1)?;
 //! assert!((roc.pd_at(0.01) - theory_pd(0.01, 2.0)).abs() < 0.02); // 0.37
-//! # Ok::<(), comnum_core::Error>(())
+//! # Ok::<(), dspnum_core::Error>(())
 //! ```
 //!
 //! # References
@@ -47,20 +47,20 @@
 //! 2. J. A. Hanley and B. J. McNeil, "The meaning and use of the area under a receiver
 //!    operating characteristic (ROC) curve," *Radiology*, 143(1), 29–36, 1982.
 
-use comnum_core::{Result, ensure, ensure_shape};
-use comnum_math::{qfunc, qfuncinv};
+use crate::{qfunc, qfuncinv};
+use dspnum_core::{Result, ensure, ensure_shape};
 
 /// A ROC curve: the probability of detection against the probability of false alarm,
 /// one point per threshold, from $(0, 0)$ to $(1, 1)$.
 ///
 /// # Examples
 /// ```
-/// use comnum_metrics::detection::Roc;
+/// use dspnum_math::detection::Roc;
 /// let roc = Roc::from_scores(&[0.1, 0.2, 0.3, 0.4], &[0.35, 0.5, 0.6, 0.7])?;
 /// assert_eq!(roc.pd_at(0.0), 0.75);              // above every score without event
 /// assert_eq!(roc.pd_at(0.25), 1.0);
 /// assert!((roc.auc() - 15.0 / 16.0).abs() < 1e-12);
-/// # Ok::<(), comnum_core::Error>(())
+/// # Ok::<(), dspnum_core::Error>(())
 /// ```
 #[derive(Clone, Debug, PartialEq)]
 pub struct Roc {
@@ -76,8 +76,8 @@ impl Roc {
     /// The ROC curve of the scores `h0` without the event and `h1` with it.
     ///
     /// # Errors
-    /// [`comnum_core::Error::Shape`] for an empty set of scores,
-    /// [`comnum_core::Error::Config`] for a score that is not finite.
+    /// [`dspnum_core::Error::Shape`] for an empty set of scores,
+    /// [`dspnum_core::Error::Config`] for a score that is not finite.
     pub fn from_scores(h0: &[f64], h1: &[f64]) -> Result<Roc> {
         ensure_shape(!h0.is_empty() && !h1.is_empty(), || {
             "a ROC curve needs scores with and without the event".into()
@@ -136,7 +136,7 @@ impl Roc {
 ///
 /// # Examples
 /// ```
-/// use comnum_metrics::detection::theory_pd;
+/// use dspnum_math::detection::theory_pd;
 /// assert!((theory_pd(0.1, 0.0) - 0.1).abs() < 1e-7);    // no signal: chance
 /// assert!(theory_pd(1e-6, 8.0) > 0.99);
 /// ```
@@ -147,8 +147,8 @@ pub fn theory_pd(pfa: f64, deflection: f64) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use comnum_core::Error;
-    use comnum_core::rng::Rng;
+    use dspnum_core::Error;
+    use dspnum_core::rng::Rng;
 
     #[test]
     fn the_auc_is_the_mann_whitney_statistic_and_follows_the_gaussian_closed_form() {

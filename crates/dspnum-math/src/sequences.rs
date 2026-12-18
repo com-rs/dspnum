@@ -70,17 +70,17 @@
 //!
 //! # Examples
 //! ```
-//! use comnum_math::sequences::{gold_3gpp, gold_codes, lfsr, periodic_correlation};
+//! use dspnum_math::sequences::{gold_3gpp, gold_codes, lfsr, periodic_correlation};
 //! // x³ + x + 1: the m-sequence of period 7
 //! assert_eq!(lfsr(&[0, 1], 3, &[1, 0, 0], 10), vec![1, 0, 0, 1, 0, 1, 1, 1, 0, 0]);
 //! assert_eq!(gold_3gpp(0, 8).len(), 8);
-//! let x = comnum_math::sequences::zadoff_chu(25, 63)?;
+//! let x = dspnum_math::sequences::zadoff_chu(25, 63)?;
 //! assert!(x.iter().all(|v| (v.norm() - 1.0).abs() < 1e-12));
 //! // 33 Gold codes of length 31, correlations in {-1, -9, 7}
 //! let gold = gold_codes(5)?;
 //! assert_eq!((gold.len(), gold[0].len()), (33, 31));
 //! assert!(periodic_correlation(&gold[2], &gold[7])?.iter().all(|t| [-1, -9, 7].contains(t)));
-//! # Ok::<(), comnum_core::Error>(())
+//! # Ok::<(), dspnum_core::Error>(())
 //! ```
 //!
 //! # References
@@ -97,7 +97,7 @@
 //!    Theory*, W. Jackson, Ed. London: Butterworths, 1953, pp. 273–287.
 
 use crate::C64;
-use comnum_core::{Result, ensure};
+use dspnum_core::{Result, ensure};
 
 /// The sequence of a linear-feedback shift register of order `order`: the first
 /// `order` bits are `init` (zero-padded), then $x_{i + \mathrm{order}} = \sum_{t} x_{i + t}
@@ -107,7 +107,7 @@ use comnum_core::{Result, ensure};
 ///
 /// # Examples
 /// ```
-/// use comnum_math::sequences::lfsr;
+/// use dspnum_math::sequences::lfsr;
 /// // x³ + x + 1: the m-sequence of period 7
 /// let x = lfsr(&[0, 1], 3, &[1, 0, 0], 10);
 /// assert_eq!(x, vec![1, 0, 0, 1, 0, 1, 1, 1, 0, 0]);
@@ -140,17 +140,17 @@ pub fn gold_3gpp(c_init: u32, n: usize) -> Vec<u8> {
 /// and odd length `n_zc` (see the module).
 ///
 /// # Errors
-/// [`comnum_core::Error::Config`] for an even or zero length, or a root that is zero
+/// [`dspnum_core::Error::Config`] for an even or zero length, or a root that is zero
 /// modulo $N_{\mathrm{ZC}}$ or not prime to it.
 ///
 /// # Examples
 /// ```
-/// use comnum_math::sequences::zadoff_chu;
+/// use dspnum_math::sequences::zadoff_chu;
 /// let x = zadoff_chu(29, 63)?;
 /// // zero periodic autocorrelation at every nonzero lag
-/// let r: comnum_math::C64 = (0..63).map(|n| x[n] * x[(n + 5) % 63].conj()).sum();
+/// let r: dspnum_math::C64 = (0..63).map(|n| x[n] * x[(n + 5) % 63].conj()).sum();
 /// assert!(r.norm() < 1e-9);
-/// # Ok::<(), comnum_core::Error>(())
+/// # Ok::<(), dspnum_core::Error>(())
 /// ```
 pub fn zadoff_chu(u: u32, n_zc: u32) -> Result<Vec<C64>> {
     ensure(n_zc % 2 == 1, || format!("a Zadoff–Chu sequence has an odd length, got {n_zc}"))?;
@@ -198,17 +198,17 @@ const PRIMITIVE_TAPS: [&[usize]; 15] = [
 /// (see the module; $x^{5} + x^{2} + 1$, $x^{7} + x + 1$, $x^{10} + x^{3} + 1$ among them).
 ///
 /// # Errors
-/// [`comnum_core::Error::Config`] for an order outside 2 to 16.
+/// [`dspnum_core::Error::Config`] for an order outside 2 to 16.
 ///
 /// # Examples
 /// ```
-/// use comnum_math::sequences::{m_sequence, periodic_correlation};
+/// use dspnum_math::sequences::{m_sequence, periodic_correlation};
 /// let u = m_sequence(5)?;
 /// assert_eq!(u.iter().filter(|&&b| b == 1).count(), 16);
 /// let theta = periodic_correlation(&u, &u)?;
 /// assert_eq!(theta[0], 31);
 /// assert!(theta[1..].iter().all(|&t| t == -1));
-/// # Ok::<(), comnum_core::Error>(())
+/// # Ok::<(), dspnum_core::Error>(())
 /// ```
 pub fn m_sequence(order: usize) -> Result<Vec<u8>> {
     ensure((2..=16).contains(&order), || format!("an m-sequence of order 2 to 16, got {order}"))?;
@@ -234,18 +234,18 @@ fn sums_with_shifts(base: &[u8], other: &[u8], shifts: usize) -> Vec<Vec<u8>> {
 /// correlation values).
 ///
 /// # Errors
-/// [`comnum_core::Error::Config`] for an order outside 3 to 16 or a multiple of 4 (no
+/// [`dspnum_core::Error::Config`] for an order outside 3 to 16 or a multiple of 4 (no
 /// preferred pair exists).
 ///
 /// # Examples
 /// ```
-/// use comnum_math::sequences::{gold_codes, periodic_correlation};
+/// use dspnum_math::sequences::{gold_codes, periodic_correlation};
 /// let codes = gold_codes(6)?;
 /// assert_eq!((codes.len(), codes[0].len()), (65, 63));
 /// // t(6) = 17: the values -1, -17 and 15
 /// let theta = periodic_correlation(&codes[3], &codes[40])?;
 /// assert!(theta.iter().all(|t| [-1, -17, 15].contains(t)));
-/// # Ok::<(), comnum_core::Error>(())
+/// # Ok::<(), dspnum_core::Error>(())
 /// ```
 pub fn gold_codes(order: usize) -> Result<Vec<Vec<u8>>> {
     ensure((3..=16).contains(&order) && order % 4 != 0, || {
@@ -263,17 +263,17 @@ pub fn gold_codes(order: usize) -> Result<Vec<Vec<u8>>> {
 /// $0 \le k < 2^{r/2} - 1$, with $w = u\[2^{r/2} + 1\]$ (see the module).
 ///
 /// # Errors
-/// [`comnum_core::Error::Config`] for an order that is odd or outside 4 to 16.
+/// [`dspnum_core::Error::Config`] for an order that is odd or outside 4 to 16.
 ///
 /// # Examples
 /// ```
-/// use comnum_math::sequences::{kasami_codes, periodic_correlation};
+/// use dspnum_math::sequences::{kasami_codes, periodic_correlation};
 /// let codes = kasami_codes(6)?;
 /// assert_eq!((codes.len(), codes[0].len()), (8, 63));
 /// // s(6) = 9: the values -1, -9 and 7
 /// let theta = periodic_correlation(&codes[1], &codes[5])?;
 /// assert!(theta.iter().all(|t| [-1, -9, 7].contains(t)));
-/// # Ok::<(), comnum_core::Error>(())
+/// # Ok::<(), dspnum_core::Error>(())
 /// ```
 pub fn kasami_codes(order: usize) -> Result<Vec<Vec<u8>>> {
     ensure((4..=16).contains(&order) && order % 2 == 0, || {
@@ -289,15 +289,15 @@ pub fn kasami_codes(order: usize) -> Result<Vec<Vec<u8>>> {
 /// \bmod 2$ (see the module).
 ///
 /// # Errors
-/// [`comnum_core::Error::Config`] for a length that is not a power of two.
+/// [`dspnum_core::Error::Config`] for a length that is not a power of two.
 ///
 /// # Examples
 /// ```
-/// use comnum_math::sequences::walsh_codes;
+/// use dspnum_math::sequences::walsh_codes;
 /// let w = walsh_codes(4)?;
 /// assert_eq!(w[1], vec![0, 1, 0, 1]);
 /// assert_eq!(w[3], vec![0, 1, 1, 0]);
-/// # Ok::<(), comnum_core::Error>(())
+/// # Ok::<(), dspnum_core::Error>(())
 /// ```
 pub fn walsh_codes(n: usize) -> Result<Vec<Vec<u8>>> {
     ensure(n.is_power_of_two(), || format!("Walsh codes have a power-of-two length, got {n}"))?;
@@ -309,15 +309,15 @@ pub fn walsh_codes(n: usize) -> Result<Vec<Vec<u8>>> {
 /// the length 11 is the spreading code of the 1 and 2 Mbit/s modes of IEEE 802.11).
 ///
 /// # Errors
-/// [`comnum_core::Error::Config`] for another length.
+/// [`dspnum_core::Error::Config`] for another length.
 ///
 /// # Examples
 /// ```
-/// use comnum_math::sequences::{aperiodic_correlation, barker_code};
+/// use dspnum_math::sequences::{aperiodic_correlation, barker_code};
 /// let r = aperiodic_correlation(&barker_code(13)?, &barker_code(13)?)?;
 /// assert_eq!(r[12], 13);
 /// assert!(r.iter().enumerate().all(|(i, &v)| i == 12 || v.abs() <= 1));
-/// # Ok::<(), comnum_core::Error>(())
+/// # Ok::<(), dspnum_core::Error>(())
 /// ```
 pub fn barker_code(n: usize) -> Result<Vec<u8>> {
     let code: &[u8] = match n {
@@ -328,7 +328,7 @@ pub fn barker_code(n: usize) -> Result<Vec<u8>> {
         7 => &[0, 0, 0, 1, 1, 0, 1],
         11 => &[0, 0, 0, 1, 1, 1, 0, 1, 1, 0, 1],
         13 => &[0, 0, 0, 0, 0, 1, 1, 0, 0, 1, 0, 1, 0],
-        _ => return Err(comnum_core::Error::Config(format!("no Barker code of length {n}"))),
+        _ => return Err(dspnum_core::Error::Config(format!("no Barker code of length {n}"))),
     };
     Ok(code.to_vec())
 }
@@ -350,7 +350,7 @@ fn chip_product(a: u8, b: u8) -> i32 {
 /// by the direct sum ($N^{2}$ operations, exact).
 ///
 /// # Errors
-/// [`comnum_core::Error::Config`] for empty codes or codes of different lengths.
+/// [`dspnum_core::Error::Config`] for empty codes or codes of different lengths.
 pub fn periodic_correlation(a: &[u8], b: &[u8]) -> Result<Vec<i32>> {
     check_pair(a, b)?;
     let n = a.len();
@@ -362,7 +362,7 @@ pub fn periodic_correlation(a: &[u8], b: &[u8]) -> Result<Vec<i32>> {
 /// the index $N - 1$): what a matched filter gives on one isolated period.
 ///
 /// # Errors
-/// [`comnum_core::Error::Config`] for empty codes or codes of different lengths.
+/// [`dspnum_core::Error::Config`] for empty codes or codes of different lengths.
 pub fn aperiodic_correlation(a: &[u8], b: &[u8]) -> Result<Vec<i32>> {
     check_pair(a, b)?;
     let n = a.len() as isize;

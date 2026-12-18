@@ -1,0 +1,24 @@
+[package]
+name = "dspnum-core"
+description = "Vocabulary of dspnum: the multi-stream complex signal, unit newtypes and decibels, the seeded xoshiro256** generator, the error type"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+documentation = "https://docs.rs/dspnum-core"
+keywords = ["signal", "dsp", "rng", "units", "numerics"]
+categories.workspace = true
+readme = "README.md"
+
+[package.metadata.docs.rs]
+rustdoc-args = ["--html-in-header", "katex-header.html"]
+all-features = true
+
+[lints]
+workspace = true
+
+[dependencies]
+num-complex.workspace = true
+ndarray.workspace = true
+thiserror.workspace = true

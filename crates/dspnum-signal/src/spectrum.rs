@@ -12,8 +12,8 @@
 //!   ([`Detrend`]), and the sides of the result ([`Sides`]: centred, or one-sided for a
 //!   real signal).
 //!
-//! The metrics computed from a density (band power, adjacent channel leakage) are in
-//! `comnum-metrics`.
+//! The metrics computed from a density (band power, adjacent channel leakage) belong to
+//! the libraries built on dspnum (`comnum-metrics`).
 //!
 //! # Model
 //!
@@ -43,20 +43,20 @@
 //!
 //! # Examples
 //! ```
-//! use comnum_dsp::spectrum::{psd, welch, Detrend, Sides, Welch};
-//! use comnum_dsp::window::Window;
-//! use comnum_core::rng::Rng;
+//! use dspnum_signal::spectrum::{psd, welch, Detrend, Sides, Welch};
+//! use dspnum_signal::window::Window;
+//! use dspnum_core::rng::Rng;
 //! let x = Rng::new(1).complex_noise(1 << 16, 2.0); // white, power 2
 //! let (f, s) = psd(&x, 1.0, 256)?;
 //! let power: f64 = s.iter().sum::<f64>() * (f[1] - f[0]);
 //! assert!((power - 2.0).abs() < 0.05);
 //! // the real part, one-sided, Blackman–Harris, linear trend removed
-//! let re: Vec<_> = x.iter().map(|v| comnum_math::C64::new(v.re, 0.0)).collect();
+//! let re: Vec<_> = x.iter().map(|v| dspnum_math::C64::new(v.re, 0.0)).collect();
 //! let options = Welch { detrend: Detrend::Linear, sides: Sides::One, ..Welch::new(Window::BlackmanHarris, 512) };
 //! let (f, s) = welch(&re, 1.0, &options)?;
 //! assert_eq!((f.len(), f[0]), (257, 0.0));
 //! assert!((s.iter().sum::<f64>() * f[1] - 1.0).abs() < 0.05);
-//! # Ok::<(), comnum_core::Error>(())
+//! # Ok::<(), dspnum_core::Error>(())
 //! ```
 //!
 //! # References
@@ -67,10 +67,10 @@
 //!    1987 (the coherence and its bias).
 
 use crate::window::{Window, hann};
-use comnum_core::{Error, Result, ensure, ensure_shape, same_len};
-use comnum_math::C64;
-use comnum_math::fft;
-use comnum_math::stats::Line;
+use dspnum_core::{Error, Result, ensure, ensure_shape, same_len};
+use dspnum_math::C64;
+use dspnum_math::fft;
+use dspnum_math::stats::Line;
 
 /// What is removed from each segment before its window.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -129,8 +129,8 @@ impl std::str::FromStr for Sides {
 ///
 /// # Examples
 /// ```
-/// use comnum_dsp::spectrum::{Detrend, Welch};
-/// use comnum_dsp::window::Window;
+/// use dspnum_signal::spectrum::{Detrend, Welch};
+/// use dspnum_signal::window::Window;
 /// let w = Welch { hop: 256, detrend: Detrend::Mean, ..Welch::new(Window::Hamming, 1024) };
 /// assert_eq!((w.segment_len(), w.hop), (1024, 256));
 /// ```
@@ -244,8 +244,8 @@ fn check_sides(options: &Welch, x: &[C64]) -> Result<()> {
 /// (the values of comnum 0.3.1, bit for bit).
 ///
 /// # Errors
-/// [`comnum_core::Error::Shape`] if `x` is shorter than one segment,
-/// [`comnum_core::Error::Config`] for no sample per segment or an `fs` that is not
+/// [`dspnum_core::Error::Shape`] if `x` is shorter than one segment,
+/// [`dspnum_core::Error::Config`] for no sample per segment or an `fs` that is not
 /// positive.
 pub fn psd(x: &[C64], fs: f64, nfft: usize) -> Result<(Vec<f64>, Vec<f64>)> {
     welch(x, fs, &Welch { window: hann(nfft), ..Welch::new(Window::Rectangular, nfft) })
@@ -266,8 +266,8 @@ pub fn periodogram(x: &[C64], fs: f64, nfft: usize) -> Result<(Vec<f64>, Vec<f64
 /// (see the module): the frequencies (increasing) and the density.
 ///
 /// # Errors
-/// [`comnum_core::Error::Shape`] if `x` is shorter than one segment;
-/// [`comnum_core::Error::Config`] for a segment without a sample, a window of zero
+/// [`dspnum_core::Error::Shape`] if `x` is shorter than one segment;
+/// [`dspnum_core::Error::Config`] for a segment without a sample, a window of zero
 /// energy, an `fs` that is not positive, a zero hop, or [`Sides::One`] for a signal that
 /// is not real.
 pub fn welch(x: &[C64], fs: f64, options: &Welch) -> Result<(Vec<f64>, Vec<f64>)> {
@@ -288,20 +288,20 @@ pub fn welch(x: &[C64], fs: f64, options: &Welch) -> Result<(Vec<f64>, Vec<f64>)
 /// `options` (see the module): the frequencies and the complex density.
 ///
 /// # Errors
-/// As [`welch`], and [`comnum_core::Error::Shape`] for signals of different lengths.
+/// As [`welch`], and [`dspnum_core::Error::Shape`] for signals of different lengths.
 ///
 /// # Examples
 /// ```
-/// use comnum_dsp::spectrum::{csd, welch, Welch};
-/// use comnum_dsp::window::Window;
-/// use comnum_core::rng::Rng;
+/// use dspnum_signal::spectrum::{csd, welch, Welch};
+/// use dspnum_signal::window::Window;
+/// use dspnum_core::rng::Rng;
 /// let x = Rng::new(3).complex_noise(4096, 1.0);
 /// let options = Welch::new(Window::Hann, 128);
 /// // the cross-spectrum of a signal with itself is its spectrum
 /// let (_, sxx) = csd(&x, &x, 1.0, &options)?;
 /// let (_, pxx) = welch(&x, 1.0, &options)?;
 /// assert!(sxx.iter().zip(&pxx).all(|(a, b)| (a.re - b).abs() < 1e-12 && a.im.abs() < 1e-12));
-/// # Ok::<(), comnum_core::Error>(())
+/// # Ok::<(), dspnum_core::Error>(())
 /// ```
 pub fn csd(x: &[C64], y: &[C64], fs: f64, options: &Welch) -> Result<(Vec<f64>, Vec<C64>)> {
     same_len(x.len(), y.len(), "the two signals of a cross-spectrum")?;
@@ -328,15 +328,15 @@ pub fn csd(x: &[C64], y: &[C64], fs: f64, options: &Welch) -> Result<(Vec<f64>, 
 ///
 /// # Examples
 /// ```
-/// use comnum_dsp::spectrum::{coherence, Welch};
-/// use comnum_dsp::window::Window;
-/// use comnum_core::rng::Rng;
+/// use dspnum_signal::spectrum::{coherence, Welch};
+/// use dspnum_signal::window::Window;
+/// use dspnum_core::rng::Rng;
 /// let x = Rng::new(4).complex_noise(8192, 1.0);
 /// // a delayed, scaled copy is a linear filter of x
 /// let y: Vec<_> = (0..x.len()).map(|k| if k >= 3 { x[k - 3] * 2.0 } else { x[0] * 0.0 }).collect();
 /// let (_, c) = coherence(&x, &y, 1.0, &Welch::new(Window::Hann, 256))?;
 /// assert!(c.iter().all(|&v| v > 0.95));
-/// # Ok::<(), comnum_core::Error>(())
+/// # Ok::<(), dspnum_core::Error>(())
 /// ```
 pub fn coherence(x: &[C64], y: &[C64], fs: f64, options: &Welch) -> Result<(Vec<f64>, Vec<f64>)> {
     let (freqs, sxy) = csd(x, y, fs, options)?;
@@ -353,8 +353,8 @@ pub fn coherence(x: &[C64], y: &[C64], fs: f64, options: &Welch) -> Result<(Vec<
 #[cfg(test)]
 mod tests {
     use super::*;
-    use comnum_core::rng::Rng;
-    use comnum_math::cis;
+    use dspnum_core::rng::Rng;
+    use dspnum_math::cis;
     use std::f64::consts::PI;
 
     #[test]

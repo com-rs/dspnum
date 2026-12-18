@@ -163,7 +163,7 @@ fn midpoint_mean(f: impl Fn(f64) -> f64, n: usize) -> f64 {
 ///
 /// # Examples
 /// ```
-/// use comnum_math::erfc;
+/// use dspnum_math::erfc;
 /// assert!((erfc(1.0) / 0.157_299_207_050_285_13 - 1.0).abs() < 1e-15);
 /// assert!((erfc(10.0) / 2.088_487_583_762_544_8e-45 - 1.0).abs() < 1e-15);
 /// ```
@@ -285,7 +285,7 @@ pub fn qfunc(x: f64) -> f64 {
 ///
 /// # Examples
 /// ```
-/// use comnum_math::{qfunc, qfuncinv};
+/// use dspnum_math::{qfunc, qfuncinv};
 /// assert!((qfuncinv(0.025) - 1.959_964).abs() < 1e-6);
 /// assert!((qfunc(qfuncinv(1e-6)) / 1e-6 - 1.0).abs() < 1e-9);
 /// ```
@@ -299,7 +299,7 @@ pub fn qfuncinv(p: f64) -> f64 {
 ///
 /// # Examples
 /// ```
-/// use comnum_math::normal_pdf;
+/// use dspnum_math::normal_pdf;
 /// assert!((normal_pdf(0.0) - 0.398_942_280_401_432_7).abs() < 1e-16);
 /// ```
 pub fn normal_pdf(x: f64) -> f64 {
@@ -357,7 +357,7 @@ pub fn bessel_j0(x: f64) -> f64 {
 ///
 /// # Examples
 /// ```
-/// use comnum_math::{bessel_k, ln_bessel_k};
+/// use dspnum_math::{bessel_k, ln_bessel_k};
 /// // K₀(1) and K₁(1) (Abramowitz & Stegun, Table 9.8); K_{1/2}(x) = √(π/2x) e^{-x}
 /// assert!((bessel_k(0.0, 1.0) - 0.421_024_438_240_708_3).abs() < 1e-13);
 /// assert!((bessel_k(1.0, 1.0) - 0.601_907_230_197_234_6).abs() < 1e-13);
@@ -365,7 +365,7 @@ pub fn bessel_j0(x: f64) -> f64 {
 /// let half = (std::f64::consts::PI / (2.0 * x)).sqrt() * (-x).exp();
 /// assert!((bessel_k(0.5, x) / half - 1.0).abs() < 1e-13);
 /// // small x: K_ν(x) ≈ ½ Γ(ν) (2/x)^ν, here about 10^{129}
-/// let asymptotic = (0.5f64).ln() + comnum_math::ln_gamma(30.0) + 30.0 * 2000f64.ln();
+/// let asymptotic = (0.5f64).ln() + dspnum_math::ln_gamma(30.0) + 30.0 * 2000f64.ln();
 /// assert!((ln_bessel_k(30.0, 1e-3) - asymptotic).abs() < 1e-3);
 /// ```
 pub fn ln_bessel_k(nu: f64, x: f64) -> f64 {
@@ -427,7 +427,7 @@ pub fn bessel_k(nu: f64, x: f64) -> f64 {
 ///
 /// # Examples
 /// ```
-/// use comnum_math::bessel_i0e;
+/// use dspnum_math::bessel_i0e;
 /// // I₀(1) = 1.266065877752008, I₀(10) = 2815.716628466254
 /// assert!((bessel_i0e(1.0) * 1f64.exp() - 1.266_065_877_752_008).abs() < 1e-13);
 /// assert!((bessel_i0e(10.0) * 10f64.exp() / 2815.716_628_466_254 - 1.0).abs() < 1e-13);
@@ -456,7 +456,7 @@ pub fn bessel_i0e(x: f64) -> f64 {
 ///
 /// # Examples
 /// ```
-/// use comnum_math::erf;
+/// use dspnum_math::erf;
 /// assert!((erf(1e-4) / 1.128_379_163_334_248_7e-4 - 1.0).abs() < 1e-14);
 /// assert!((erf(0.9) - 0.796_908_212_422_831_9).abs() < 1e-15);
 /// ```
@@ -474,7 +474,7 @@ pub fn erf(x: f64) -> f64 {
 ///
 /// # Examples
 /// ```
-/// use comnum_math::ln_gamma;
+/// use dspnum_math::ln_gamma;
 /// // Γ(10) = 9! = 362 880, Γ(1/2) = √π
 /// assert!((ln_gamma(10.0) - 362_880f64.ln()).abs() < 1e-13);
 /// assert!((ln_gamma(0.5) - std::f64::consts::PI.sqrt().ln()).abs() < 1e-14);
@@ -513,7 +513,7 @@ pub fn ln_gamma(x: f64) -> f64 {
 ///
 /// # Examples
 /// ```
-/// use comnum_math::gamma_p;
+/// use dspnum_math::gamma_p;
 /// // P(1, x) = 1 - e^{-x}
 /// assert!((gamma_p(1.0, 0.5) - (1.0 - (-0.5f64).exp())).abs() < 1e-15);
 /// assert!((gamma_p(20.0, 5.0) / 3.452_135_820_914_455e-7 - 1.0).abs() < 1e-12);
@@ -553,7 +553,7 @@ pub fn gamma_p(a: f64, x: f64) -> f64 {
 ///
 /// # Examples
 /// ```
-/// use comnum_math::ln_binomial_pmf;
+/// use dspnum_math::ln_binomial_pmf;
 /// let l = ln_binomial_pmf(20, 0.3);
 /// assert!((l[7].exp() - 0.164_261_985_217_236_67).abs() < 1e-15);
 /// assert!((l.iter().map(|v| v.exp()).sum::<f64>() - 1.0).abs() < 1e-14);
@@ -587,7 +587,7 @@ pub fn ln_binomial_pmf(n: usize, p: f64) -> Vec<f64> {
 ///
 /// # Examples
 /// ```
-/// use comnum_math::beta_inc;
+/// use dspnum_math::beta_inc;
 /// // I_x(a, 1) = x^a, and Beta(a, a) is symmetric about 1/2
 /// assert!((beta_inc(3.0, 1.0, 0.7) - 0.343).abs() < 1e-15);
 /// assert!((beta_inc(4.5, 4.5, 0.5) - 0.5).abs() < 1e-15);
@@ -625,7 +625,7 @@ pub fn beta_inc(a: f64, b: f64, x: f64) -> f64 {
 ///
 /// # Examples
 /// ```
-/// use comnum_math::{beta_inc, beta_inv};
+/// use dspnum_math::{beta_inc, beta_inv};
 /// let x = beta_inv(0.975, 3.5, 4.5);
 /// assert!((x - 0.765_498_750_747_906_2).abs() < 1e-14);
 /// assert!((beta_inc(3.5, 4.5, x) - 0.975).abs() < 1e-14);
@@ -649,7 +649,7 @@ pub fn beta_inv(q: f64, a: f64, b: f64) -> f64 {
 ///
 /// # Examples
 /// ```
-/// use comnum_math::expint_e1;
+/// use dspnum_math::expint_e1;
 /// assert!((expint_e1(1.0) - 0.219_383_934_395_520_5).abs() < 1e-15);
 /// assert!((expint_e1(10.0) / 4.156_968_929_685_325e-6 - 1.0).abs() < 1e-14);
 /// ```
@@ -683,7 +683,7 @@ pub fn expint_e1(x: f64) -> f64 {
 ///
 /// # Examples
 /// ```
-/// use comnum_math::hyp1f2;
+/// use dspnum_math::hyp1f2;
 /// // 1F2(1/2; 3/2, 2; -x^2) = 1 - x^2/6 + x^4/60 - ...
 /// let x = 0.1;
 /// assert!((hyp1f2(0.5, 1.5, 2.0, -x * x) - (1.0 - x * x / 6.0 + x.powi(4) / 60.0)).abs() < 1e-8);
@@ -712,7 +712,7 @@ pub fn hyp1f2(a: f64, b1: f64, b2: f64, z: f64) -> f64 {
 ///
 /// # Examples
 /// ```
-/// use comnum_math::hermite_h;
+/// use dspnum_math::hermite_h;
 /// assert_eq!(hermite_h(0, 0.3), 1.0);
 /// assert_eq!(hermite_h(2, 0.5), 4.0 * 0.25 - 2.0);
 /// assert!((hermite_h(4, 1.5) - (16.0 * 1.5f64.powi(4) - 48.0 * 1.5 * 1.5 + 12.0)).abs() < 1e-12);

@@ -10,16 +10,16 @@
 //!
 //! # Examples
 //! ```
-//! use comnum_dsp::resample::{downsample, upsample};
-//! use comnum_math::C64;
+//! use dspnum_signal::resample::{downsample, upsample};
+//! use dspnum_math::C64;
 //! // decimation after upsampling recovers the samples
 //! let s: Vec<C64> = (0..5).map(|n| C64::new(n as f64, 1.0)).collect();
 //! assert_eq!(downsample(&upsample(&s, 3), 3, 0), s);
 //! ```
 
-use comnum_core::{Result, ensure, ensure_shape};
-use comnum_math::fft;
-use comnum_math::{C64, cis};
+use dspnum_core::{Result, ensure, ensure_shape};
+use dspnum_math::fft;
+use dspnum_math::{C64, cis};
 use std::f64::consts::PI;
 
 /// Insert `factor - 1` zeros after every sample (nothing for a factor of 0).
@@ -43,8 +43,8 @@ pub fn downsample(x: &[C64], factor: usize, offset: usize) -> Vec<C64> {
 /// maximum variance (OptiCommPy `decimate`, a simple timing recovery).
 ///
 /// # Errors
-/// [`comnum_core::Error::Config`] unless `sps_out` divides `sps_in`,
-/// [`comnum_core::Error::Shape`] unless the length is a multiple of `sps_in`.
+/// [`dspnum_core::Error::Config`] unless `sps_out` divides `sps_in`,
+/// [`dspnum_core::Error::Shape`] unless the length is a multiple of `sps_in`.
 pub fn decimate(x: &[C64], sps_in: usize, sps_out: usize) -> Result<Vec<C64>> {
     ensure(sps_in >= 1 && sps_out >= 1 && sps_in % sps_out == 0, || format!("{sps_out} does not divide {sps_in}"))?;
     ensure_shape(x.len() % sps_in == 0, || format!("{} samples is not a multiple of sps_in = {sps_in}", x.len()))?;
@@ -72,8 +72,8 @@ pub fn decimate(x: &[C64], sps_in: usize, sps_out: usize) -> Result<Vec<C64>> {
 ///
 /// # Examples
 /// ```
-/// use comnum_dsp::resample::resample_fft;
-/// use comnum_math::C64;
+/// use dspnum_signal::resample::resample_fft;
+/// use dspnum_math::C64;
 /// // a real block with a component at half the sampling rate
 /// let x: Vec<C64> = (0..8).map(|n| C64::new(if n % 2 == 0 { 1.0 } else { -0.5 }, 0.0)).collect();
 /// assert!(resample_fft(&x, 16).iter().all(|v| v.im.abs() < 1e-15));

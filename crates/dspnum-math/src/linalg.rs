@@ -28,8 +28,8 @@
 //!
 //! # Examples
 //! ```
-//! use comnum_math::linalg::{matmul, hermitian, svd};
-//! use comnum_math::C64;
+//! use dspnum_math::linalg::{matmul, hermitian, svd};
+//! use dspnum_math::C64;
 //! use ndarray::array;
 //! let a = array![[C64::new(1.0, 1.0), C64::new(0.5, 0.0)], [C64::new(0.0, -2.0), C64::new(1.0, 0.0)]];
 //! let (u, s, v) = svd(&a.view());
@@ -48,7 +48,7 @@
 //!    University Press, 2013 (Sec. 5.2, 4.2, 8.6; 7.4–7.5 for the eigenvalues).
 
 use crate::{C64, SCALE_FLOOR};
-use comnum_core::{Error, Result};
+use dspnum_core::{Error, Result};
 use ndarray::{Array2, ArrayView2, ShapeBuilder};
 
 /// The smallest diagonal pivot of [`cholesky`]: at or below it (or NaN) the matrix is not
@@ -140,14 +140,14 @@ pub fn solve_hpd(a: &ArrayView2<'_, C64>, b: &ArrayView2<'_, C64>) -> Result<CMa
 ///
 /// # Examples
 /// ```
-/// use comnum_math::C64;
-/// use comnum_math::linalg::{cholesky, solve_cholesky, solve_hpd};
+/// use dspnum_math::C64;
+/// use dspnum_math::linalg::{cholesky, solve_cholesky, solve_hpd};
 /// use ndarray::array;
 /// let a = array![[C64::new(4.0, 0.0), C64::new(1.0, 1.0)], [C64::new(1.0, -1.0), C64::new(3.0, 0.0)]];
 /// let b = array![[C64::new(1.0, 0.0)], [C64::new(0.0, 2.0)]];
 /// let l = cholesky(&a.view())?;
 /// assert_eq!(solve_cholesky(&l.view(), &b.view())?, solve_hpd(&a.view(), &b.view())?);
-/// # Ok::<(), comnum_core::Error>(())
+/// # Ok::<(), dspnum_core::Error>(())
 /// ```
 pub fn solve_cholesky(l: &ArrayView2<'_, C64>, b: &ArrayView2<'_, C64>) -> Result<CMat> {
     let n = l.nrows();
@@ -308,7 +308,7 @@ pub fn svd(a: &ArrayView2<'_, C64>) -> (CMat, Vec<f64>, CMat) {
 ///
 /// # Examples
 /// ```
-/// use comnum_math::{C64, linalg::solve_tridiagonal};
+/// use dspnum_math::{C64, linalg::solve_tridiagonal};
 /// // [2 1 0; 1 2 1; 0 1 2] u = [3, 4, 3] has u = [1, 1, 1]
 /// let r = [3.0, 4.0, 3.0].map(|v| C64::new(v, 0.0));
 /// let u = solve_tridiagonal(&[0.0, 1.0, 1.0], &[2.0; 3], &[1.0, 1.0, 0.0], &r);
@@ -374,13 +374,13 @@ fn real_lstsq(cols: &[&[f64]], b: &[f64]) -> Option<Vec<f64>> {
 ///
 /// # Examples
 /// ```
-/// use comnum_math::linalg::nnls;
+/// use dspnum_math::linalg::nnls;
 /// use ndarray::array;
 /// // the unconstrained solution (−1, 2) is clipped to x₁ = 0
 /// let a = array![[1.0, 0.0], [0.0, 1.0], [1.0, 1.0]];
 /// let x = nnls(&a.view(), &[-1.0, 2.0, 1.0])?;
 /// assert!(x[0] == 0.0 && (x[1] - 1.5).abs() < 1e-12);
-/// # Ok::<(), comnum_core::Error>(())
+/// # Ok::<(), dspnum_core::Error>(())
 /// ```
 pub fn nnls(a: &ArrayView2<'_, f64>, b: &[f64]) -> Result<Vec<f64>> {
     let (m, n) = a.dim();
@@ -504,8 +504,8 @@ const QR_ITERATIONS_PER_EIGENVALUE: usize = 60;
 ///
 /// # Examples
 /// ```
-/// use comnum_math::linalg::eigenvalues;
-/// use comnum_math::C64;
+/// use dspnum_math::linalg::eigenvalues;
+/// use dspnum_math::C64;
 /// use ndarray::array;
 /// // the rotation by 0.3 rad has the eigenvalues e^{±0.3j}
 /// let (c, s) = (C64::new(0.3f64.cos(), 0.0), C64::new(0.3f64.sin(), 0.0));
@@ -513,11 +513,11 @@ const QR_ITERATIONS_PER_EIGENVALUE: usize = 60;
 /// v.sort_by(|a, b| a.im.total_cmp(&b.im));
 /// assert!((v[0] - C64::from_polar(1.0, -0.3)).norm() < 1e-12);
 /// assert!((v[1] - C64::from_polar(1.0, 0.3)).norm() < 1e-12);
-/// # Ok::<(), comnum_core::Error>(())
+/// # Ok::<(), dspnum_core::Error>(())
 /// ```
 pub fn eigenvalues(a: &ArrayView2<'_, C64>) -> Result<Vec<C64>> {
     let n = a.nrows();
-    comnum_core::ensure_shape(a.ncols() == n, || format!("the eigenvalues of a {n}×{} matrix", a.ncols()))?;
+    dspnum_core::ensure_shape(a.ncols() == n, || format!("the eigenvalues of a {n}×{} matrix", a.ncols()))?;
     if a.iter().any(|z| !z.is_finite()) {
         return Err(Error::Numerical("the eigenvalues of a matrix with a non-finite entry".into()));
     }
@@ -639,7 +639,7 @@ fn qr_step(h: &mut CMat, lo: usize, hi: usize, mu: C64) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use comnum_core::rng::Rng;
+    use dspnum_core::rng::Rng;
 
     #[test]
     #[should_panic(expected = "matvec: 2 values for a matrix of 3 columns")]

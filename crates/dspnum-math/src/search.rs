@@ -31,12 +31,12 @@
 //! step, the bracket length multiplied by $\varphi^{-n}$ after $n$ steps (Kiefer 1953).
 //!
 //! They keep the order of their operations (`0.5 * (lo + hi)`, no `f64::midpoint`;
-//! `docs/adr/0005-lint-exceptions.md`), so that the published values computed with them
-//! do not change.
+//! ADR 0005 of comnum, carried over by `docs/adr/0001-birth.md`), so that the published
+//! values computed with them do not change.
 //!
 //! # Examples
 //! ```
-//! use comnum_math::{bisect, gcd, golden_max};
+//! use dspnum_math::{bisect, gcd, golden_max};
 //! // √2: x² < 2 below the root
 //! let r = bisect(|x| x * x < 2.0, 0.0, 2.0, 60);
 //! assert!((r - 2f64.sqrt()).abs() < 1e-15);
@@ -61,7 +61,7 @@
 ///
 /// # Examples
 /// ```
-/// use comnum_math::bisect;
+/// use dspnum_math::bisect;
 /// // the median of the exponential distribution: 1 - e^{-x} = 1/2
 /// let m = bisect(|x| 1.0 - (-x).exp() < 0.5, 0.0, 10.0, 100);
 /// assert!((m - 2f64.ln()).abs() < 1e-14);
@@ -86,7 +86,7 @@ pub fn bisect(mut below: impl FnMut(f64) -> bool, lo: f64, hi: f64, iters: usize
 ///
 /// # Examples
 /// ```
-/// use comnum_math::search::regula_falsi;
+/// use dspnum_math::search::regula_falsi;
 /// let r = regula_falsi(|x| x * x * x - 2.0, 0.0, 2.0, 1e-12, 1e-14, 100);
 /// assert!((r - 2f64.cbrt()).abs() < 1e-12);
 /// ```
@@ -123,7 +123,7 @@ pub fn regula_falsi(mut f: impl FnMut(f64) -> f64, a: f64, b: f64, x_tol: f64, f
 ///
 /// # Examples
 /// ```
-/// use comnum_math::golden_max;
+/// use dspnum_math::golden_max;
 /// // x e^{-x} is largest at x = 1
 /// let x = golden_max(|x| x * (-x).exp(), 0.0, 5.0, 80);
 /// assert!((x - 1.0).abs() < 1e-7);
@@ -156,7 +156,7 @@ pub fn golden_max(mut f: impl FnMut(f64) -> f64, a: f64, b: f64, iters: usize) -
 ///
 /// # Examples
 /// ```
-/// use comnum_math::gcd;
+/// use dspnum_math::gcd;
 /// assert_eq!(gcd(255, 11), 1);
 /// assert_eq!(gcd(0, 7), 7);
 /// ```
@@ -174,7 +174,7 @@ pub fn gcd(a: usize, b: usize) -> usize {
 ///
 /// # Examples
 /// ```
-/// use comnum_math::argmax;
+/// use dspnum_math::argmax;
 /// assert_eq!(argmax([0.5, 2.0, -1.0, 2.0]), Some((1, 2.0)));
 /// assert_eq!(argmax([f64::NAN, -3.0]), Some((1, -3.0)));
 /// assert_eq!(argmax(std::iter::empty()), None);
@@ -200,7 +200,7 @@ mod tests {
         let fold = |v: &[f64]| {
             v.iter().enumerate().fold((0, f64::NEG_INFINITY), |b, (k, &x)| if x > b.1 { (k, x) } else { b })
         };
-        let mut r = comnum_core::rng::Rng::new(3);
+        let mut r = dspnum_core::rng::Rng::new(3);
         for n in 1..40 {
             let v: Vec<f64> = (0..n).map(|_| (r.gaussian() * 3.0).round()).collect();
             assert_eq!(argmax(v.iter().copied()), Some(fold(&v)), "{v:?}");

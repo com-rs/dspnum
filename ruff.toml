@@ -1,0 +1,8 @@
+# The lint of the scripts of tools/ (dspnum has no Python package: Python is a
+# development tool only).
+line-length = 100
+target-version = "py311"
+
+[lint]
+select = ["E", "F", "W", "I", "B", "UP", "RUF"]
+ignore = ["E501", "RUF001", "RUF002", "RUF003"]  # long table rows; Greek letters and math in docstrings

@@ -28,11 +28,12 @@
 //! - [`Line`]: the least-squares line $y \approx \bar{y} + a (x - \bar{x})$ through points
 //!   $(x_{k}, y_{k})$, $a = \sum_{k} (x_{k} - \bar{x})(y_{k} - \bar{y}) / \sum_{k} (x_{k} -
 //!   \bar{x})^{2}$: the trend that a spectral estimate removes, the slope of a response.
+//! - [`ls_gain`]: the least-squares complex gain that maps one sequence onto another.
 //!
 //! # Examples
 //! ```
-//! use comnum_math::C64;
-//! use comnum_math::stats::{Correlation, Moments};
+//! use dspnum_math::C64;
+//! use dspnum_math::stats::{Correlation, Moments};
 //! let a = [C64::new(1.0, 0.0), C64::new(0.0, 1.0)];
 //! let m = Moments::sample(&a);
 //! assert_eq!((m.m21, m.m42), (1.0, 1.0));
@@ -47,7 +48,7 @@
 //!    Statist.*, 50(4), 361–365, 1996.
 
 use crate::C64;
-use comnum_core::{Error, Result, ensure, ensure_shape};
+use dspnum_core::{Error, Result, ensure, ensure_shape, same_len};
 
 /// The moments of order two and four of a complex random variable $r$ (see the module).
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -148,10 +149,10 @@ impl Correlation {
 ///
 /// # Examples
 /// ```
-/// use comnum_math::stats::quantile;
+/// use dspnum_math::stats::quantile;
 /// assert_eq!(quantile(&[4.0, 1.0, 3.0, 2.0], 0.5)?, 2.5);
 /// assert_eq!(quantile(&[1.0, 2.0, 3.0, 4.0, 5.0], 0.9)?, 4.6);
-/// # Ok::<(), comnum_core::Error>(())
+/// # Ok::<(), dspnum_core::Error>(())
 /// ```
 pub fn quantile(values: &[f64], p: f64) -> Result<f64> {
     Ok(quantiles(values, &[p])?[0])
@@ -164,10 +165,10 @@ pub fn quantile(values: &[f64], p: f64) -> Result<f64> {
 ///
 /// # Examples
 /// ```
-/// use comnum_math::stats::quantiles;
+/// use dspnum_math::stats::quantiles;
 /// let q = quantiles(&[1.0, 2.0, 3.0, 4.0, 5.0], &[0.0, 0.5, 1.0])?;
 /// assert_eq!(q, vec![1.0, 3.0, 5.0]);
-/// # Ok::<(), comnum_core::Error>(())
+/// # Ok::<(), dspnum_core::Error>(())
 /// ```
 pub fn quantiles(values: &[f64], ps: &[f64]) -> Result<Vec<f64>> {
     ensure_shape(!values.is_empty(), || "a quantile needs at least one value".into())?;
@@ -206,7 +207,7 @@ impl Line {
     ///
     /// # Examples
     /// ```
-    /// use comnum_math::stats::Line;
+    /// use dspnum_math::stats::Line;
     /// let line = Line::fit(&[0.0, 1.0, 2.0], &[1.0, 3.0, 5.0]);
     /// assert_eq!((line.x_mean, line.y_mean, line.slope), (1.0, 3.0, 2.0));
     /// assert_eq!(line.at(4.0), 9.0);
@@ -226,6 +227,29 @@ impl Line {
     pub fn at(&self, x: f64) -> f64 {
         self.y_mean + self.slope * (x - self.x_mean)
     }
+}
+
+/// The least-squares complex gain $g = \sum_{k} x_{k} z_{k}^{*} / \sum_{k} |z_{k}|^{2}$
+/// that maps `z` onto `x` (it removes a constant gain and phase; 1 when `z` has no
+/// energy).
+///
+/// # Errors
+/// [`dspnum_core::Error::Shape`] if the sequences have different lengths.
+///
+/// # Examples
+/// ```
+/// use dspnum_math::C64;
+/// let x = [C64::new(1.0, 1.0), C64::new(-1.0, 0.5)];
+/// let z: Vec<C64> = x.iter().map(|v| v * C64::new(0.0, 2.0)).collect();
+/// let g = dspnum_math::stats::ls_gain(&z, &x)?;
+/// assert!((g - C64::new(0.0, -0.5)).norm() < 1e-15);
+/// # Ok::<(), dspnum_core::Error>(())
+/// ```
+pub fn ls_gain(z: &[C64], x: &[C64]) -> Result<C64> {
+    same_len(z.len(), x.len(), "ls_gain")?;
+    let num: C64 = x.iter().zip(z).map(|(a, b)| a * b.conj()).sum();
+    let den: f64 = z.iter().map(C64::norm_sqr).sum();
+    Ok(if den > 0.0 { num / den } else { C64::new(1.0, 0.0) })
 }
 
 #[cfg(test)]

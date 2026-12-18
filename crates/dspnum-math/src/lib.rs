@@ -1,42 +1,34 @@
-//! # comnum-math — numerical methods without communication semantics
+//! # dspnum-math — numerical methods
 //!
-//! Special functions, quadrature, FFT plans, nearest-point search and the split-step
-//! solver of the nonlinear Schrödinger equation. Nothing here knows what a symbol or a
-//! channel is: the crates above give these methods their meaning.
+//! FFT plans, linear algebra of small complex matrices, polynomial roots, special
+//! functions, quadrature, statistics, search, sequences and the theory of detection.
+//! Nothing here knows what a symbol, a channel or a target is: the libraries built on
+//! dspnum give these methods their meaning.
 //!
 //! # Contents
 //!
 //! | Module | Content |
 //! |---|---|
+//! | [`detection`] | the receiver operating characteristic of a detector, measured and theoretical |
 //! | [`fft`] | cached FFT plans with the NumPy conventions, `fftfreq` |
 //! | [`geometry`] | vectors of the three-dimensional space: scalar product, norm, direction |
 //! | [`linalg`] | QR, Cholesky, Hermitian systems, the SVD and the eigenvalues of small complex matrices |
 //! | [`polynomial`] | the value and the roots of a polynomial with complex coefficients |
-//! | [`nearest`] | [`nearest::Slicer`], the nearest point of a finite set |
 //! | [`special`] | special functions: the error function, the Gaussian tail, Fresnel, Bessel, gamma, the exponential integral |
 //! | [`quadrature`] | Simpson's rule, the Gauss–Hermite and Gauss–Legendre rules |
-//! | [`log_domain`] | `ln(1 + e^x)`, `max*` and the log-sum-exp without overflow |
 //! | [`stats`] | the moments of order two and four of a complex sequence, the normalised correlation of two, the quantiles of a sample and its least-squares line |
-//! | [`nlse`] | the symmetric split-step Fourier solvers of the scalar NLSE and of the Manakov equation |
-//! | [`gf2`] | polynomials and matrices over GF(2) |
-//! | [`gf2m`] | the Galois fields $\mathrm{GF}(2^{m})$ of the BCH and Reed–Solomon codes |
-//! | [`bigint`] | unsigned integers of arbitrary size, for enumerative coding |
-//! | [`bits`] | the Gray code [`gray`], [`gray_inverse`], and the conversions [`bits_to_index`], [`index_to_bits`] (most significant bit first) |
 //! | [`search`] | [`bisect`], [`golden_max`], [`argmax`] and [`gcd`] |
 //! | [`sequences`] | linear-feedback shift registers, the Gold sequence of 3GPP, spreading codes (m-sequences, Gold, Kasami, Walsh–Hadamard, Barker) and their correlations, Zadoff–Chu sequences |
 //!
-//! At the root (the functions of [`special`], [`quadrature`] and [`log_domain`] are
+//! At the root (the functions of [`special`], [`quadrature`] and [`search`] are
 //! re-exported there):
 //!
-//! - the log domain: [`log_sum_exp`] (`ln Σ e^{v_i}`), [`ln_1p_exp`] (`ln(1 + e^x)`),
-//!   [`max_star`] (`ln(e^a + e^b)`), all without overflow;
 //! - [`C64`]: the complex type of every signal (`num_complex::Complex<f64>`), and
 //!   [`cis`], `e^{jθ}`;
 //! - decibels: [`db2lin`], [`lin2db`] (power ratios), [`db2amp`], [`amp2db`] (amplitude
 //!   ratios), [`dbm2w`], [`w2dbm`], [`db2np`], [`np2db`] (attenuation per unit length),
-//!   defined once in [`comnum_core::units`] next to the unit newtypes and re-exported here;
-//! - [`sinc`], `sin(πx)/(πx)`, [`diric`], the periodic sinc `sin(nx/2)/(n sin(x/2))`, and
-//!   [`effective_length`], `(1 - e^{-αL})/α`;
+//!   defined once in [`dspnum_core::units`] next to the unit newtypes and re-exported here;
+//! - [`sinc`], `sin(πx)/(πx)`, and [`diric`], the periodic sinc `sin(nx/2)/(n sin(x/2))`;
 //! - special functions: [`erf`], [`erfc`], [`erfcinv`], [`qfunc`] (the Gaussian tail
 //!   `Q(x) = ½ erfc(x/√2)`), its inverse [`qfuncinv`], [`fresnel`] (the Fresnel
 //!   integrals $C$ and $S$), [`bessel_j0`], [`bessel_i0e`], [`bessel_k`] and
@@ -52,7 +44,7 @@
 //!
 //! # Examples
 //! ```
-//! use comnum_math::*;
+//! use dspnum_math::*;
 //! assert!((db2lin(3.0) - 1.9953).abs() < 1e-4);
 //! assert!((dbm2w(0.0) - 1e-3).abs() < 1e-15);
 //! assert!((qfunc(0.0) - 0.5).abs() < 1e-7);
@@ -60,27 +52,18 @@
 //! assert!((z - C64::new(0.0, 1.0)).norm() < 1e-15);
 //! ```
 
-pub mod bigint;
-pub mod bits;
+pub mod detection;
 pub mod fft;
 pub mod geometry;
-pub mod gf2;
-pub mod gf2m;
 pub mod linalg;
-pub mod log_domain;
-pub mod nearest;
-pub mod nlse;
 pub mod polynomial;
 pub mod quadrature;
 pub mod search;
 pub mod sequences;
 pub mod special;
 pub mod stats;
-pub mod viterbi;
 
-pub use bits::{bits_to_index, gray, gray_inverse, index_to_bits};
-pub use comnum_core::units::{amp2db, db2amp, db2lin, db2np, dbm2w, lin2db, np2db, w2dbm};
-pub use log_domain::{Jacobian, ln_1p_exp, log_sum_exp, log_sum_exp_iter, max_star};
+pub use dspnum_core::units::{amp2db, db2amp, db2lin, db2np, dbm2w, lin2db, np2db, w2dbm};
 pub use quadrature::{
     gauss_chebyshev, gauss_hermite, gauss_legendre, gaussian_nodes, simpson, simpson_weight, trapezoid_uniform,
     try_simpson,
@@ -91,7 +74,7 @@ pub use special::{
     hyp1f2, ln_bessel_k, ln_binomial_pmf, ln_gamma, normal_pdf, qfunc, qfuncinv,
 };
 
-pub use comnum_core::C64;
+pub use dspnum_core::C64;
 
 /// Planck constant (J·s).
 pub const PLANCK: f64 = 6.626_070_15e-34;
@@ -121,25 +104,6 @@ pub fn sinc(x: f64) -> f64 {
     if x == 0.0 { 1.0 } else { (std::f64::consts::PI * x).sin() / (std::f64::consts::PI * x) }
 }
 
-/// The effective length `(1 - e^{-αL})/α` of an attenuation `α` over `length` (`L`
-/// itself when `αL` is negligible; a negative `α`, a gain, gives more than `L`).
-#[inline]
-pub fn effective_length(alpha: f64, length: f64) -> f64 {
-    if (alpha * length).abs() < 1e-12 { length } else { (1.0 - (-alpha * length).exp()) / alpha }
-}
-
-/// The frequency $f = c / \lambda$ (Hz) of the vacuum wavelength `wavelength_nm` (nm), $c$
-/// the [`SPEED_OF_LIGHT`].
-///
-/// # Examples
-/// ```
-/// assert!((comnum_math::nm2hz(1550.0) - 193.414e12).abs() < 1e9);
-/// ```
-#[inline]
-pub fn nm2hz(wavelength_nm: f64) -> f64 {
-    SPEED_OF_LIGHT / (wavelength_nm * 1e-9)
-}
-
 /// Mean power `(1/N) Σ |x_n|²` of a complex signal (0 for an empty slice).
 pub fn power(x: &[C64]) -> f64 {
     if x.is_empty() {
@@ -160,7 +124,7 @@ pub fn energy(x: &[C64]) -> f64 {
 ///
 /// # Examples
 /// ```
-/// use comnum_math::diric;
+/// use dspnum_math::diric;
 /// assert_eq!(diric(0.0, 8), 1.0);
 /// assert_eq!(diric(2.0 * std::f64::consts::PI, 8), -1.0);
 /// let x = 0.3;
@@ -183,7 +147,7 @@ pub fn diric(x: f64, n: usize) -> f64 {
 ///
 /// # Examples
 /// ```
-/// use comnum_math::{papr_db, C64};
+/// use dspnum_math::{papr_db, C64};
 /// let x = [C64::new(2.0, 0.0), C64::new(0.0, 0.0)];
 /// assert!((papr_db(&x) - 10.0 * 2f64.log10()).abs() < 1e-12);   // peak 4, mean 2
 /// ```
@@ -201,7 +165,7 @@ pub fn papr_db(x: &[C64]) -> f64 {
 ///
 /// # Examples
 /// ```
-/// use comnum_math::entropy;
+/// use dspnum_math::entropy;
 /// assert_eq!(entropy(&[0.25; 4]), 2.0);
 /// assert_eq!(entropy(&[1.0, 0.0]), 0.0);
 /// ```
@@ -337,9 +301,6 @@ mod tests {
         // the Fresnel integrals at infinity
         assert_eq!(fresnel(f64::INFINITY), (0.5, 0.5));
         assert_eq!(fresnel(f64::NEG_INFINITY), (-0.5, -0.5));
-        // a gain: the effective length exceeds the length
-        assert!((effective_length(-0.1, 10.0) - (1f64.exp() - 1.0) / 0.1).abs() < 1e-12);
-        assert_eq!(effective_length(0.0, 10.0), 10.0);
         // 1F2(1/2; 3/2, 2; z) summed with 400 digits: exact while the alternating terms
         // leave six digits, NaN beyond instead of the rounding errors of the terms
         for (z, v) in [(-10.0, 3.068_026e-1), (-100.0, 9.915_457e-2), (-200.0, 7.096_729e-2)] {

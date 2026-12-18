@@ -1,0 +1,54 @@
+# Development tasks of dspnum (https://github.com/casey/just).
+
+# Windows runners of CI run the recipes with the bash of Git
+set windows-shell := ["bash", "-cu"]
+
+# The tests (doctests included)
+test:
+    cargo test
+
+# The checks of CI, in its order: run them before declaring a task done (CI also runs
+# `just deny` and the MSRV build). CI runs the three parts as they are, so that a check
+# cannot differ between the two.
+[doc('The checks of CI, in its order: run them before declaring a task done')]
+check: check-rust check-tests check-tools
+
+# Formatting, lints and the documentation (CI: job rust)
+check-rust:
+    cargo fmt --all --check
+    cargo clippy --workspace --all-targets -- -D warnings
+    RUSTDOCFLAGS="--html-in-header {{justfile_directory()}}/docs/katex-header.html -D warnings" cargo doc --workspace --no-deps
+    for c in crates/*/; do cmp docs/katex-header.html "$c/katex-header.html" || exit 1; done
+
+# The tests on every system (CI: job test)
+check-tests:
+    cargo test
+
+# The scripts of tools/ and every generated file up to date (CI: job tools); a
+# generated file out of date is rewritten by `just regen`
+[doc('The scripts of tools/ and every generated file up to date (CI: job tools)')]
+check-tools:
+    python3 tools/published_files.py --check
+    uvx ruff check tools
+    uvx ruff format --check tools
+    python3 tools/api_index.py --check
+    python3 tools/api_index.py --duplicates --check
+
+# Rewrite every generated file
+regen: api-index
+
+# Regenerate docs/API.md, the index of every public item (read it before adding one)
+api-index:
+    python3 tools/api_index.py
+
+# The names defined in several modules: candidates for a shared helper
+api-duplicates:
+    python3 tools/api_index.py --duplicates
+
+# Refresh the KaTeX header shipped by every crate (docs.rs builds crates in isolation)
+katex:
+    for c in crates/*/; do cp docs/katex-header.html "$c/katex-header.html"; done
+
+# Licences and advisories of the dependencies (needs cargo-deny)
+deny:
+    cargo deny check

@@ -37,8 +37,8 @@
 //!
 //! # Examples
 //! ```
-//! use comnum_dsp::filter::fir_filter;
-//! use comnum_math::C64;
+//! use dspnum_signal::filter::fir_filter;
+//! use dspnum_math::C64;
 //! // a symmetric filter keeps the alignment: an impulse comes out centred
 //! let mut x = vec![C64::new(0.0, 0.0); 9];
 //! x[4] = C64::new(1.0, 0.0);
@@ -46,9 +46,9 @@
 //! assert!((y[4].re - 0.5).abs() < 1e-15 && (y[3].re - 0.25).abs() < 1e-15);
 //! ```
 
-use comnum_core::{Error, Result};
-use comnum_math::fft;
-use comnum_math::{C64, sinc};
+use dspnum_core::{Error, Result};
+use dspnum_math::fft;
+use dspnum_math::{C64, sinc};
 use std::f64::consts::PI;
 
 /// A transmit pulse shape.
@@ -198,12 +198,12 @@ pub fn pulse_shape(shape: PulseShape, sps: usize, n_taps: usize) -> Result<Vec<f
 /// $$
 ///
 /// The shape of [`rrc_spectrum`] (its square root) and of the WDM channels of the GN
-/// model (`comnum_channel::optical::gn::WdmSpectrum`); a rectangular spectrum for
+/// model of comnum; a rectangular spectrum for
 /// $\beta = 0$.
 ///
 /// # Examples
 /// ```
-/// use comnum_dsp::filter::raised_cosine_spectrum;
+/// use dspnum_signal::filter::raised_cosine_spectrum;
 /// assert_eq!(raised_cosine_spectrum(10e9, 32e9, 0.1), 1.0);
 /// assert!((raised_cosine_spectrum(16e9, 32e9, 0.1) - 0.5).abs() < 1e-15);
 /// assert_eq!(raised_cosine_spectrum(-20e9, 32e9, 0.1), 0.0);
@@ -364,12 +364,12 @@ pub fn fir_filter_real(h: &[f64], x: &[f64]) -> Vec<f64> {
 /// An FIR filter built once for many blocks: [`fir_filter_complex`] (the `same`
 /// alignment, the same results bit for bit) with the taps converted once and, for a
 /// filter of more than 32 taps, the spectrum of the overlap-add of long signals computed
-/// once; [`Fir::filter_into`] reuses its output (ADR 0011).
+/// once; [`Fir::filter_into`] reuses its output.
 ///
 /// # Examples
 /// ```
-/// use comnum_dsp::filter::{Fir, fir_filter};
-/// use comnum_math::C64;
+/// use dspnum_signal::filter::{Fir, fir_filter};
+/// use dspnum_math::C64;
 /// let h: Vec<f64> = (0..41).map(|k| 1.0 / (1.0 + (k as f64 - 20.0).abs())).collect();
 /// let x: Vec<C64> = (0..1000).map(|n| C64::new((0.1 * n as f64).sin(), 0.0)).collect();
 /// let fir = Fir::new(&h);
@@ -435,9 +435,9 @@ impl Fir {
 ///
 /// # Examples
 /// ```
-/// use comnum_dsp::filter::{fir_filter, upfirdn};
-/// use comnum_dsp::resample::{downsample, upsample};
-/// use comnum_math::C64;
+/// use dspnum_signal::filter::{fir_filter, upfirdn};
+/// use dspnum_signal::resample::{downsample, upsample};
+/// use dspnum_math::C64;
 /// let h = [0.25, 0.5, 1.0, 0.5, 0.25];
 /// let x: Vec<C64> = (0..50).map(|n| C64::new((0.3 * n as f64).cos(), (0.2 * n as f64).sin())).collect();
 /// let y = upfirdn(&h, &x, 4, 3);
@@ -487,7 +487,7 @@ pub fn upfirdn(h: &[f64], x: &[C64], up: usize, down: usize) -> Vec<C64> {
 ///
 /// # Examples
 /// ```
-/// use comnum_dsp::filter::normalize_energy;
+/// use dspnum_signal::filter::normalize_energy;
 /// let mut h = vec![3.0, 4.0];
 /// normalize_energy(&mut h);
 /// assert_eq!(h, vec![0.6, 0.8]);
@@ -510,14 +510,14 @@ pub fn normalize_energy(h: &mut [f64]) {
 ///
 /// # Examples
 /// ```
-/// use comnum_dsp::filter::response_at;
-/// use comnum_math::C64;
+/// use dspnum_signal::filter::response_at;
+/// use dspnum_math::C64;
 /// let h = [C64::new(0.5, 0.0), C64::new(0.5, 0.0)];
 /// assert!((response_at(&h, 0.0, 8.0) - C64::new(1.0, 0.0)).norm() < 1e-15);
 /// assert!(response_at(&h, 4.0, 8.0).norm() < 1e-15);   // the null at half the rate
 /// ```
 pub fn response_at(h: &[C64], k: f64, n: f64) -> C64 {
-    h.iter().enumerate().map(|(l, v)| v * comnum_math::cis(-std::f64::consts::TAU * k * l as f64 / n)).sum()
+    h.iter().enumerate().map(|(l, v)| v * dspnum_math::cis(-std::f64::consts::TAU * k * l as f64 / n)).sum()
 }
 
 /// Low-pass FIR filter types of [`low_pass_fir`].
@@ -608,8 +608,8 @@ pub fn moving_average(x: &[C64], n: usize) -> Vec<C64> {
 ///
 /// # Examples
 /// ```
-/// use comnum_dsp::filter::Iir;
-/// use comnum_math::C64;
+/// use dspnum_signal::filter::Iir;
+/// use dspnum_math::C64;
 /// let h = Iir::butterworth(5, 0.4e9, 1e9)?;
 /// let dc: Vec<C64> = vec![C64::new(1.0, 0.0); 200];
 /// let y = h.filter(&dc);
@@ -617,7 +617,7 @@ pub fn moving_average(x: &[C64], n: usize) -> Vec<C64> {
 /// assert!((h.gain_at(0.4e9) - 0.5f64.sqrt()).abs() < 1e-9);  // -3 dB at the cut-off
 /// let b = Iir::bessel(5, 0.1e9, 1e9)?;
 /// assert!((b.gain_at(0.1e9) - 0.5f64.sqrt()).abs() < 1e-6);
-/// # Ok::<(), comnum_core::Error>(())
+/// # Ok::<(), dspnum_core::Error>(())
 /// ```
 #[derive(Clone, Debug, PartialEq)]
 pub struct Iir {
@@ -634,7 +634,7 @@ impl Iir {
     /// unit circle.
     ///
     /// # Errors
-    /// [`comnum_core::Error::Config`] for an order outside 1 to 32, or a cut-off that is
+    /// [`dspnum_core::Error::Config`] for an order outside 1 to 32, or a cut-off that is
     /// not in $(0, f_{s}/2)$.
     pub fn butterworth(order: usize, fc_hz: f64, fs_hz: f64) -> Result<Iir> {
         Iir::check(order, fc_hz, fs_hz)?;
@@ -647,7 +647,7 @@ impl Iir {
     /// The Bessel (Thomson) low-pass of order `order` (1 to 32) and 3-dB cut-off `fc_hz`
     /// at the sampling rate `fs_hz`: the analogue poles are the roots of the reverse
     /// Bessel polynomial $\theta_{n}(s) = \sum_{k=0}^{n} \frac{(2n - k)!}{2^{n-k} k! (n - k)!}
-    /// s^{k}$ ([`comnum_math::polynomial::roots`]), scaled so that the gain at the
+    /// s^{k}$ ([`dspnum_math::polynomial::roots`]), scaled so that the gain at the
     /// cut-off is $-3$ dB.
     ///
     /// # Errors
@@ -659,13 +659,13 @@ impl Iir {
         let coeffs: Vec<f64> = (0..=n)
             .map(|k| factorial(2 * n - k) / (2f64.powi((n - k) as i32) * factorial(k) * factorial(n - k)))
             .collect();
-        let poles = comnum_math::polynomial::roots(&coeffs)?;
+        let poles = dspnum_math::polynomial::roots(&coeffs)?;
         // |H(jw)|² = c0² / |θ_n(jw)|²: the 3-dB frequency of the prototype by bisection
         let gain2 = |w: f64| {
             let v = coeffs.iter().rev().fold(C64::new(0.0, 0.0), |acc, &c| acc * C64::new(0.0, w) + c);
             coeffs[0] * coeffs[0] / v.norm_sqr()
         };
-        let w3 = comnum_math::bisect(|w| gain2(w) > 0.5, 0.0, 2.0 * n as f64, 100);
+        let w3 = dspnum_math::bisect(|w| gain2(w) > 0.5, 0.0, 2.0 * n as f64, 100);
         let scaled: Vec<C64> = poles.iter().map(|p| p / w3).collect();
         Ok(Iir::from_prototype(&scaled, fc_hz, fs_hz))
     }

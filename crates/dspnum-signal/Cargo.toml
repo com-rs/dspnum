@@ -1,0 +1,23 @@
+[package]
+name = "dspnum-signal"
+description = "Signal processing of dspnum: windows, spectral estimation (Welch, coherence), FIR and IIR filters, pulse shapes, resampling, phase unwrapping, normalisations"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+documentation = "https://docs.rs/dspnum-signal"
+keywords = ["dsp", "filter", "spectrum", "window", "resampling"]
+categories.workspace = true
+readme = "README.md"
+
+[package.metadata.docs.rs]
+rustdoc-args = ["--html-in-header", "katex-header.html"]
+all-features = true
+
+[lints]
+workspace = true
+
+[dependencies]
+dspnum-core.workspace = true
+dspnum-math.workspace = true
