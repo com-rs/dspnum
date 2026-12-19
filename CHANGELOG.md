@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+- `dspnum-math::sparse`: the LASSO, $\frac{1}{2}\|Ax - b\|^{2} + \lambda\|x\|_{1}$, by
+  ISTA, FISTA (with the adaptive restart), coordinate descent, ADMM and the LARS homotopy
+  (`lasso_lars_path`, `lasso_lars`), orthogonal matching pursuit (`omp`), the duality gap,
+  $\lambda_{\max}$ and the operator norm; the proximal solvers take a `LinearOperator`
+  (a matrix or two closures, `FnOperator`, for a fast transform). Tested against
+  scikit-learn 1.10.0 (ADR 0003).
+- `dspnum-math::ils`: integer least squares on a finite real alphabet: SIC, the
+  Schnorr–Euchner sphere decoder with an optional node cap and radius, K-best, and the
+  reductions of a tall matrix (QR) and of a quadratic form (Cholesky).
+
 ## 0.1.1 — 2026-12-18
 
 - `dspnum-math::fft`: each length is planned by a planner of its own, so that the bits

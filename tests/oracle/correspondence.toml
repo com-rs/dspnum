@@ -333,6 +333,73 @@ reference = "scipy.optimize.linprog of the minimax fit (its optimal largest resi
 test = "linalg::the_least_squares_solvers_are_those_of_numpy_and_scipy"
 
 [[match]]
+item = "dspnum_math::sparse::lasso_lambda_max"
+reference = "numpy.max(numpy.abs(a.T @ b))"
+test = "sparse::lambda_max_and_the_operator_norm_are_those_of_numpy"
+
+[[match]]
+item = "dspnum_math::sparse::operator_norm_sq"
+reference = "numpy.linalg.norm(a, 2) ** 2"
+test = "sparse::lambda_max_and_the_operator_norm_are_those_of_numpy"
+
+[[match]]
+item = "dspnum_math::sparse::lasso_cd"
+reference = "sklearn.linear_model.Lasso(alpha=lambda/m, fit_intercept=False)"
+test = "sparse::the_lasso_solvers_are_those_of_scikit_learn"
+
+[[match]]
+item = "dspnum_math::sparse::lasso_ista"
+reference = "sklearn.linear_model.Lasso (the same minimizer, another algorithm)"
+test = "sparse::the_lasso_solvers_are_those_of_scikit_learn"
+
+[[match]]
+item = "dspnum_math::sparse::lasso_fista"
+reference = "sklearn.linear_model.Lasso (the same minimizer, another algorithm)"
+test = "sparse::the_lasso_solvers_are_those_of_scikit_learn"
+
+[[match]]
+item = "dspnum_math::sparse::lasso_admm"
+reference = "sklearn.linear_model.Lasso (the same minimizer, another algorithm)"
+test = "sparse::the_lasso_solvers_are_those_of_scikit_learn"
+
+[[match]]
+item = "dspnum_math::sparse::lasso_dual_gap"
+reference = "the gap at the solution of sklearn.linear_model.Lasso (below 1e-9)"
+test = "sparse::the_lasso_solvers_are_those_of_scikit_learn"
+
+[[match]]
+item = "dspnum_math::sparse::lasso_lars_path"
+reference = "sklearn.linear_model.lars_path(a, b, method='lasso') (its alphas times m)"
+test = "sparse::the_lars_path_is_that_of_scikit_learn"
+
+[[match]]
+item = "dspnum_math::sparse::lasso_lars"
+reference = "sklearn.linear_model.LassoLars(alpha=lambda/m, fit_intercept=False)"
+test = "sparse::the_lars_path_is_that_of_scikit_learn"
+
+[[match]]
+item = "dspnum_math::sparse::omp"
+reference = "sklearn.linear_model.orthogonal_mp(a, b, n_nonzero_coefs=k)"
+test = "sparse::omp_is_that_of_scikit_learn"
+
+[[none]]
+reason = "The soft threshold is a one-line formula (pywt.threshold(mode='soft') outside NumPy and SciPy), and the operator built from two closures has no counterpart (scipy.sparse.linalg.LinearOperator is its analogue); both are checked by the unit tests of sparse.rs."
+items = [
+    "dspnum_math::sparse::soft_threshold",
+    "dspnum_math::sparse::FnOperator::new",
+]
+
+[[none]]
+reason = "Integer least squares on a finite alphabet (sphere decoding, K-best, SIC) has no counterpart in NumPy, SciPy or scikit-learn: the unit tests of ils.rs compare it with the exhaustive search on every problem of up to six unknowns and three alphabets, and check that the reductions (QR, Cholesky) keep the minimizer."
+items = [
+    "dspnum_math::ils::ils_sic",
+    "dspnum_math::ils::ils_sphere",
+    "dspnum_math::ils::ils_kbest",
+    "dspnum_math::ils::ils_triangularize",
+    "dspnum_math::ils::ils_quadratic",
+]
+
+[[match]]
 item = "dspnum_math::polynomial::roots"
 reference = "numpy.roots(c[::-1]) (as a set)"
 test = "polynomial::the_roots_are_those_of_numpy"

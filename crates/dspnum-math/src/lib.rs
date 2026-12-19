@@ -1,7 +1,7 @@
 //! # dspnum-math — numerical methods
 //!
-//! FFT plans, linear algebra of small complex matrices, polynomial roots, special
-//! functions, quadrature, statistics, search, sequences and the theory of detection.
+//! FFT plans, linear algebra of small complex matrices, sparse and integer least squares,
+//! polynomial roots, special functions, quadrature, statistics, search, sequences and the theory of detection.
 //! Nothing here knows what a symbol, a channel or a target is: the libraries built on
 //! dspnum give these methods their meaning.
 //!
@@ -12,11 +12,13 @@
 //! | [`detection`] | the receiver operating characteristic of a detector, measured and theoretical |
 //! | [`fft`] | cached FFT plans with the NumPy conventions, `fftfreq` |
 //! | [`geometry`] | vectors of the three-dimensional space: scalar product, norm, direction |
+//! | [`ils`] | integer least squares on a finite real alphabet: SIC, the Schnorr–Euchner sphere decoder, K-best |
 //! | [`linalg`] | QR, Cholesky, Hermitian systems, the SVD and the eigenvalues of small complex matrices |
 //! | [`polynomial`] | the value and the roots of a polynomial with complex coefficients |
 //! | [`special`] | special functions: the error function, the Gaussian tail, Fresnel, Bessel, gamma, the exponential integral |
 //! | [`quadrature`] | Simpson's rule, the Gauss–Hermite and Gauss–Legendre rules |
 //! | [`stats`] | the moments of order two and four of a complex sequence, the normalised correlation of two, the quantiles of a sample and its least-squares line |
+//! | [`sparse`] | the LASSO (ISTA, FISTA, coordinate descent, ADMM, the LARS path) and orthogonal matching pursuit |
 //! | [`search`] | [`bisect`], [`golden_max`], [`argmax`] and [`gcd`] |
 //! | [`sequences`] | linear-feedback shift registers, the Gold sequence of 3GPP, spreading codes (m-sequences, Gold, Kasami, Walsh–Hadamard, Barker) and their correlations, Zadoff–Chu sequences |
 //!
@@ -55,11 +57,13 @@
 pub mod detection;
 pub mod fft;
 pub mod geometry;
+pub mod ils;
 pub mod linalg;
 pub mod polynomial;
 pub mod quadrature;
 pub mod search;
 pub mod sequences;
+pub mod sparse;
 pub mod special;
 pub mod stats;
 

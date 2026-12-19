@@ -1,4 +1,5 @@
-"""Record the outputs of NumPy and SciPy that the oracle tests of dspnum compare with.
+"""Record the outputs of NumPy and SciPy (and of scikit-learn for the sparse solvers) that
+the oracle tests of dspnum compare with.
 
     just oracle            # every module
     just oracle special    # one module
@@ -740,11 +741,56 @@ def m_phase() -> dict:
     }
 
 
+def m_sparse() -> dict:
+    """The LASSO and OMP against scikit-learn (its data term is divided by the number of
+    rows m: alpha = lambda / m), without intercept and at a tight tolerance."""
+    from sklearn.linear_model import Lasso, LassoLars, lars_path, orthogonal_mp
+
+    rng = np.random.default_rng(23)
+    out = {}
+    for tag, (m, n) in {"tall": (30, 12), "wide": (20, 40)}.items():
+        a = rng.standard_normal((m, n))
+        x0 = np.zeros(n)
+        x0[rng.choice(n, 4, replace=False)] = rng.standard_normal(4) * 2
+        b = a @ x0 + 0.1 * rng.standard_normal(m)
+        lmax = float(np.max(np.abs(a.T @ b)))
+        lam = 0.2 * lmax
+        out[f"lambda_max_{tag}"] = case("numpy.max(numpy.abs(a.T @ b))", {"a": a, "b": b}, lmax)
+        out[f"norm_sq_{tag}"] = case(
+            "numpy.linalg.norm(a, 2) ** 2", {"a": a}, np.linalg.norm(a, 2) ** 2
+        )
+        las = Lasso(alpha=lam / m, fit_intercept=False, tol=1e-14, max_iter=1_000_000).fit(a, b)
+        out[f"lasso_{tag}"] = case(
+            "sklearn.linear_model.Lasso(alpha=lam/m, fit_intercept=False, tol=1e-14).fit(a, b).coef_",
+            {"a": a, "b": b, "lam": lam},
+            las.coef_,
+        )
+        alphas, _, coefs = lars_path(a, b, method="lasso")
+        out[f"lars_path_{tag}"] = case(
+            "sklearn.linear_model.lars_path(a, b, method='lasso'): (m alphas, coefs.T)",
+            {"a": a, "b": b},
+            {"lambdas": alphas * m, "coefs": coefs.T},
+        )
+        ll = LassoLars(alpha=lam / m, fit_intercept=False).fit(a, b)
+        out[f"lasso_lars_{tag}"] = case(
+            "sklearn.linear_model.LassoLars(alpha=lam/m, fit_intercept=False).fit(a, b).coef_",
+            {"a": a, "b": b, "lam": lam},
+            ll.coef_,
+        )
+        out[f"omp_{tag}"] = case(
+            "sklearn.linear_model.orthogonal_mp(a, b, n_nonzero_coefs=4)",
+            {"a": a, "b": b, "k": 4},
+            orthogonal_mp(a, b, n_nonzero_coefs=4),
+        )
+    return out
+
+
 MODULES: dict[str, Callable[[], dict]] = {
     "root": m_root,
     "special": m_special,
     "fft": m_fft,
     "linalg": m_linalg,
+    "sparse": m_sparse,
     "polynomial": m_polynomial,
     "quadrature": m_quadrature,
     "search": m_search,
@@ -781,6 +827,10 @@ def main() -> int:
             "command": f"{COMMAND} {name}",
             "cases": MODULES[name](),
         }
+        if name == "sparse":
+            import sklearn
+
+            doc["sklearn"] = sklearn.__version__
         path = OUT / f"{name}.json"
         path.write_text(
             json.dumps(doc, allow_nan=False, separators=(",", ":")) + "\n", encoding="utf-8"

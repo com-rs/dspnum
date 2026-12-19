@@ -42,6 +42,8 @@ mod sequences;
 #[cfg(test)]
 mod signal;
 #[cfg(test)]
+mod sparse;
+#[cfg(test)]
 mod special;
 #[cfg(test)]
 mod spectrum;

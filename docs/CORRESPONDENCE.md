@@ -7,7 +7,7 @@ Every public function of dspnum, with its equivalent in NumPy or SciPy and the t
 of `tests/src/` that compares them on the outputs recorded in `tests/oracle/`
 (`just oracle`), or the reason there is none.
 
-131 of 215 functions are compared with NumPy or SciPy.
+141 of 232 functions are compared with NumPy or SciPy.
 
 ## dspnum-core
 
@@ -101,6 +101,11 @@ of `tests/src/` that compares them on the outputs recorded in `tests/oracle/`
 | `geometry::norm` | `numpy.linalg.norm` | `geometry::the_vector_operations_are_those_of_numpy` |
 | `geometry::unit` | `a / numpy.linalg.norm(a)` | `geometry::the_vector_operations_are_those_of_numpy` |
 | `geometry::from_spherical` | — | The unit vector of a zenith and an azimuth: a formula, not a function of NumPy; a unit test of geometry.rs checks its norm. |
+| `ils::ils_sic` | — | Integer least squares on a finite alphabet (sphere decoding, K-best, SIC) has no counterpart in NumPy, SciPy or scikit-learn: the unit tests of ils.rs compare it with the exhaustive search on every problem of up to six unknowns and three alphabets, and check that the reductions (QR, Cholesky) keep the minimizer. |
+| `ils::ils_sphere` | — | Integer least squares on a finite alphabet (sphere decoding, K-best, SIC) has no counterpart in NumPy, SciPy or scikit-learn: the unit tests of ils.rs compare it with the exhaustive search on every problem of up to six unknowns and three alphabets, and check that the reductions (QR, Cholesky) keep the minimizer. |
+| `ils::ils_kbest` | — | Integer least squares on a finite alphabet (sphere decoding, K-best, SIC) has no counterpart in NumPy, SciPy or scikit-learn: the unit tests of ils.rs compare it with the exhaustive search on every problem of up to six unknowns and three alphabets, and check that the reductions (QR, Cholesky) keep the minimizer. |
+| `ils::ils_triangularize` | — | Integer least squares on a finite alphabet (sphere decoding, K-best, SIC) has no counterpart in NumPy, SciPy or scikit-learn: the unit tests of ils.rs compare it with the exhaustive search on every problem of up to six unknowns and three alphabets, and check that the reductions (QR, Cholesky) keep the minimizer. |
+| `ils::ils_quadratic` | — | Integer least squares on a finite alphabet (sphere decoding, K-best, SIC) has no counterpart in NumPy, SciPy or scikit-learn: the unit tests of ils.rs compare it with the exhaustive search on every problem of up to six unknowns and three alphabets, and check that the reductions (QR, Cholesky) keep the minimizer. |
 | `cis` | `numpy.exp(1j * theta)` | `root::cis_is_numpy_exp` |
 | `sinc` | `numpy.sinc` | `root::sinc_is_numpy_sinc` |
 | `power` | `numpy.mean(abs(x)**2)` | `root::power_and_energy_are_the_numpy_means_and_sums` |
@@ -151,6 +156,18 @@ of `tests/src/` that compares them on the outputs recorded in `tests/oracle/`
 | `sequences::barker_code` | — | Codes of spread spectrum that NumPy and SciPy do not have: the unit tests of sequences.rs check the three correlation values of the Gold and small Kasami sets (Gold, IEEE Trans. Inf. Theory 13(4), 1967; Sarwate and Pursley, Proc. IEEE 68(5), 1980) and the unit sidelobes of the Barker codes. |
 | `sequences::periodic_correlation` | `sum((1 - 2a) numpy.roll(1 - 2b, -l))` | `sequences::the_correlations_are_those_of_numpy` |
 | `sequences::aperiodic_correlation` | `numpy.correlate(1 - 2b, 1 - 2a, "full")` | `sequences::the_correlations_are_those_of_numpy` |
+| `sparse::FnOperator::new` | — | The soft threshold is a one-line formula (pywt.threshold(mode='soft') outside NumPy and SciPy), and the operator built from two closures has no counterpart (scipy.sparse.linalg.LinearOperator is its analogue); both are checked by the unit tests of sparse.rs. |
+| `sparse::soft_threshold` | — | The soft threshold is a one-line formula (pywt.threshold(mode='soft') outside NumPy and SciPy), and the operator built from two closures has no counterpart (scipy.sparse.linalg.LinearOperator is its analogue); both are checked by the unit tests of sparse.rs. |
+| `sparse::lasso_lambda_max` | `numpy.max(numpy.abs(a.T @ b))` | `sparse::lambda_max_and_the_operator_norm_are_those_of_numpy` |
+| `sparse::lasso_dual_gap` | `the gap at the solution of sklearn.linear_model.Lasso (below 1e-9)` | `sparse::the_lasso_solvers_are_those_of_scikit_learn` |
+| `sparse::operator_norm_sq` | `numpy.linalg.norm(a, 2) ** 2` | `sparse::lambda_max_and_the_operator_norm_are_those_of_numpy` |
+| `sparse::lasso_ista` | `sklearn.linear_model.Lasso (the same minimizer, another algorithm)` | `sparse::the_lasso_solvers_are_those_of_scikit_learn` |
+| `sparse::lasso_fista` | `sklearn.linear_model.Lasso (the same minimizer, another algorithm)` | `sparse::the_lasso_solvers_are_those_of_scikit_learn` |
+| `sparse::lasso_cd` | `sklearn.linear_model.Lasso(alpha=lambda/m, fit_intercept=False)` | `sparse::the_lasso_solvers_are_those_of_scikit_learn` |
+| `sparse::lasso_admm` | `sklearn.linear_model.Lasso (the same minimizer, another algorithm)` | `sparse::the_lasso_solvers_are_those_of_scikit_learn` |
+| `sparse::lasso_lars_path` | `sklearn.linear_model.lars_path(a, b, method='lasso') (its alphas times m)` | `sparse::the_lars_path_is_that_of_scikit_learn` |
+| `sparse::lasso_lars` | `sklearn.linear_model.LassoLars(alpha=lambda/m, fit_intercept=False)` | `sparse::the_lars_path_is_that_of_scikit_learn` |
+| `sparse::omp` | `sklearn.linear_model.orthogonal_mp(a, b, n_nonzero_coefs=k)` | `sparse::omp_is_that_of_scikit_learn` |
 | `special::erfc` | `scipy.special.erfc` | `special::the_error_functions_are_those_of_scipy` |
 | `special::erfcinv` | `scipy.special.erfcinv` | `special::the_error_functions_are_those_of_scipy` |
 | `special::qfunc` | `scipy.stats.norm.sf` | `special::the_gaussian_tail_is_scipy_norm` |
