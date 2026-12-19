@@ -106,9 +106,16 @@ fn center(r: &ArrayView2<'_, f64>, y: &[f64], x: &[f64], i: usize) -> f64 {
 
 /// The alphabet indices sorted by increasing distance to `c` (ties: the order given).
 fn by_distance(alphabet: &[f64], c: f64) -> Vec<usize> {
-    let mut idx: Vec<usize> = (0..alphabet.len()).collect();
-    idx.sort_by(|&p, &q| (alphabet[p] - c).abs().total_cmp(&(alphabet[q] - c).abs()));
+    let mut idx = Vec::with_capacity(alphabet.len());
+    sort_by_distance(&mut idx, alphabet, c);
     idx
+}
+
+/// [`by_distance`] into a buffer that is reused from node to node.
+fn sort_by_distance(idx: &mut Vec<usize>, alphabet: &[f64], c: f64) {
+    idx.clear();
+    idx.extend(0..alphabet.len());
+    idx.sort_by(|&p, &q| (alphabet[p] - c).abs().total_cmp(&(alphabet[q] - c).abs()));
 }
 
 fn cost(r: &ArrayView2<'_, f64>, y: &[f64], x: &[f64]) -> f64 {
@@ -189,7 +196,7 @@ pub fn ils_sphere(r: &ArrayView2<'_, f64>, y: &[f64], alphabet: &[f64], opts: &I
             i -= 1;
             base[i] = c;
             centers[i] = center(r, y, &x, i);
-            order[i] = by_distance(alphabet, centers[i]);
+            sort_by_distance(&mut order[i], alphabet, centers[i]);
             pos[i] = 0;
         }
     }

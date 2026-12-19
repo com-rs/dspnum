@@ -76,10 +76,8 @@
 //! 6. Y. C. Pati, R. Rezaiifar and P. S. Krishnaprasad, "Orthogonal matching pursuit,"
 //!    *Proc. 27th Asilomar Conf.*, 1993.
 
-use crate::C64;
-use crate::linalg::{cholesky, solve_cholesky};
 use dspnum_core::{Error, Result};
-use ndarray::{Array2, ArrayView2};
+use ndarray::ArrayView2;
 
 /// A real linear operator $A : \mathbb{R}^{n} \to \mathbb{R}^{m}$, known by its products.
 pub trait LinearOperator {
@@ -97,14 +95,22 @@ impl LinearOperator for ArrayView2<'_, f64> {
     }
     fn apply(&self, x: &[f64], y: &mut [f64]) {
         for (yi, row) in y.iter_mut().zip(self.rows()) {
-            *yi = row.iter().zip(x).map(|(a, v)| a * v).sum();
+            *yi = match row.as_slice() {
+                Some(r) => dot(r, x),
+                None => row.iter().zip(x).map(|(a, v)| a * v).sum(),
+            };
         }
     }
     fn apply_adjoint(&self, y: &[f64], x: &mut [f64]) {
         x.fill(0.0);
         for (yi, row) in y.iter().zip(self.rows()) {
-            for (xj, a) in x.iter_mut().zip(row) {
-                *xj += a * yi;
+            match row.as_slice() {
+                Some(r) => axpy(*yi, r, x),
+                None => {
+                    for (xj, a) in x.iter_mut().zip(row) {
+                        *xj += a * yi;
+                    }
+                }
             }
         }
     }
@@ -202,8 +208,101 @@ pub fn soft_threshold(v: f64, t: f64) -> f64 {
     }
 }
 
+/// $\sum_{i} a_{i} b_{i}$ with eight partial sums: a fixed order of operations (no fused
+/// multiply-add) that the compiler can vectorize without a chain of dependent additions.
 fn dot(a: &[f64], b: &[f64]) -> f64 {
-    a.iter().zip(b).map(|(u, v)| u * v).sum()
+    let n = a.len().min(b.len());
+    let (ca, cb) = (a[..n].chunks_exact(8), b[..n].chunks_exact(8));
+    let (ra, rb) = (ca.remainder(), cb.remainder());
+    let mut s = [0.0f64; 8];
+    for (x, y) in ca.zip(cb) {
+        for k in 0..8 {
+            s[k] += x[k] * y[k];
+        }
+    }
+    let mut t = ((s[0] + s[1]) + (s[2] + s[3])) + ((s[4] + s[5]) + (s[6] + s[7]));
+    for (x, y) in ra.iter().zip(rb) {
+        t += x * y;
+    }
+    t
+}
+
+/// $y \leftarrow y + \alpha x$.
+fn axpy(alpha: f64, x: &[f64], y: &mut [f64]) {
+    for (yi, xi) in y.iter_mut().zip(x) {
+        *yi += alpha * xi;
+    }
+}
+
+/// The columns of a matrix, stored contiguously.
+struct Columns {
+    m: usize,
+    data: Vec<f64>,
+}
+
+impl Columns {
+    fn new(a: &ArrayView2<'_, f64>) -> Self {
+        let (m, n) = a.dim();
+        let mut data = Vec::with_capacity(m * n);
+        for j in 0..n {
+            data.extend(a.column(j).iter());
+        }
+        Self { m, data }
+    }
+    fn col(&self, j: usize) -> &[f64] {
+        &self.data[j * self.m..(j + 1) * self.m]
+    }
+}
+
+/// A real Cholesky factor $G = L L^{T}$ that grows by one row and column at a time
+/// (the active sets of LARS and OMP): row $i$ of $L$ holds its $i + 1$ first entries.
+#[derive(Default)]
+struct Cholesky {
+    rows: Vec<Vec<f64>>,
+}
+
+impl Cholesky {
+    /// Appends the variable whose products with the current ones are `cross` and whose
+    /// squared norm is `diag`; false (and no change) when it is linearly dependent.
+    fn push(&mut self, cross: &[f64], diag: f64) -> bool {
+        let k = self.rows.len();
+        let mut w = Vec::with_capacity(k + 1);
+        for i in 0..k {
+            let s = dot(&self.rows[i][..i], &w[..i]);
+            w.push((cross[i] - s) / self.rows[i][i]);
+        }
+        let d2 = diag - dot(&w, &w);
+        if d2.is_nan() || d2 <= 1e-12 * diag.abs().max(1e-300) {
+            return false;
+        }
+        w.push(d2.sqrt());
+        self.rows.push(w);
+        true
+    }
+    /// The solution of $L L^{T} x = b$.
+    fn solve(&self, b: &[f64]) -> Vec<f64> {
+        let k = self.rows.len();
+        let mut y = vec![0.0; k];
+        for i in 0..k {
+            y[i] = (b[i] - dot(&self.rows[i][..i], &y[..i])) / self.rows[i][i];
+        }
+        for i in (0..k).rev() {
+            let s: f64 = (i + 1..k).map(|j| self.rows[j][i] * y[j]).sum();
+            y[i] = (y[i] - s) / self.rows[i][i];
+        }
+        y
+    }
+    /// The factor of a symmetric positive definite matrix given by its entries.
+    fn of(n: usize, g: impl Fn(usize, usize) -> f64) -> Option<Self> {
+        let mut c = Self::default();
+        for i in 0..n {
+            let cross: Vec<f64> = (0..i).map(|j| g(i, j)).collect();
+            if !c.push(&cross, g(i, i)) {
+                return None;
+            }
+        }
+        Some(c)
+    }
 }
 
 fn norm_inf(a: &[f64]) -> f64 {
@@ -386,74 +485,91 @@ fn proximal<A: LinearOperator + ?Sized>(
 /// # Errors
 /// As [`lasso_ista`].
 pub fn lasso_cd(a: &ArrayView2<'_, f64>, b: &[f64], lambda: f64, opts: &LassoOptions) -> Result<LassoFit> {
-    let (m, n) = check("lasso_cd", a, b, lambda)?;
-    let cols: Vec<Vec<f64>> = (0..n).map(|j| a.column(j).to_vec()).collect();
-    let norms: Vec<f64> = cols.iter().map(|c| dot(c, c)).collect();
+    let (_, n) = check("lasso_cd", a, b, lambda)?;
+    let cols = Columns::new(a);
+    let norms: Vec<f64> = (0..n).map(|j| dot(cols.col(j), cols.col(j))).collect();
     let target = opts.tol * dot(b, b);
     let mut x = vec![0.0; n];
     let mut r = b.to_vec();
     let mut g = vec![0.0; n];
     let mut gap = f64::INFINITY;
     for sweep in 0..opts.max_iter {
+        // the largest update and the largest coefficient of the sweep: the gap is only
+        // computed when the updates become small, as scikit-learn does
+        let (mut d_max, mut x_max) = (0.0f64, 0.0f64);
         for j in 0..n {
             if norms[j] == 0.0 {
                 continue;
             }
             let old = x[j];
-            let rho = dot(&cols[j], &r) + norms[j] * old;
+            let rho = dot(cols.col(j), &r) + norms[j] * old;
             let new = soft_threshold(rho, lambda) / norms[j];
             if new != old {
-                let d = new - old;
-                r.iter_mut().zip(&cols[j]).for_each(|(ri, c)| *ri -= d * c);
+                axpy(old - new, cols.col(j), &mut r);
                 x[j] = new;
             }
+            d_max = d_max.max((new - old).abs());
+            x_max = x_max.max(new.abs());
         }
-        for (gj, c) in g.iter_mut().zip(&cols) {
-            *gj = dot(c, &r);
-        }
-        gap = gap_from(&r, &g, b, &x, lambda);
-        if gap <= target {
-            return Ok(LassoFit { x, iterations: sweep + 1, gap, converged: true });
+        if x_max == 0.0 || d_max / x_max < opts.tol || sweep + 1 == opts.max_iter {
+            for (j, gj) in g.iter_mut().enumerate() {
+                *gj = dot(cols.col(j), &r);
+            }
+            gap = gap_from(&r, &g, b, &x, lambda);
+            if gap <= target {
+                return Ok(LassoFit { x, iterations: sweep + 1, gap, converged: true });
+            }
         }
     }
-    let _ = m;
     Ok(LassoFit { x, iterations: opts.max_iter, gap, converged: false })
 }
 
 /// The LASSO by ADMM with the penalty `opts.rho`, see the module. The system
-/// $A^{T} A + \rho I$ is factorized once by [`cholesky`].
+/// $A^{T} A + \rho I$ is factorized once by Cholesky; when $m < n$, the $m \times m$
+/// matrix $A A^{T} + \rho I$ is factorized instead, and the inverse is applied by the
+/// matrix inversion lemma.
 ///
 /// # Errors
 /// As [`lasso_ista`], and [`Error::Config`] for $\rho \le 0$.
 pub fn lasso_admm(a: &ArrayView2<'_, f64>, b: &[f64], lambda: f64, opts: &LassoOptions) -> Result<LassoFit> {
-    let (_, n) = check("lasso_admm", a, b, lambda)?;
+    let (m, n) = check("lasso_admm", a, b, lambda)?;
     let rho = opts.rho;
     if !(rho > 0.0 && rho.is_finite()) {
         return Err(Error::Config(format!("lasso_admm: the penalty ρ must be finite and > 0, got {rho}")));
     }
-    let gram = a.t().dot(a);
-    let mut m = Array2::<C64>::zeros((n, n));
-    for i in 0..n {
-        for j in 0..n {
-            m[[i, j]] = C64::new(gram[[i, j]] + if i == j { rho } else { 0.0 }, 0.0);
-        }
+    let singular = || Error::Numerical("lasso_admm: the system of the x-update is not positive definite".into());
+    // x = (A^T A + ρI)^{-1} q, by an n × n factor, or, when m < n, by the identity
+    // (A^T A + ρI)^{-1} q = (q − A^T (A A^T + ρI)^{-1} A q) / ρ and an m × m factor
+    let wide = m < n;
+    let chol = if wide {
+        let rows: Vec<Vec<f64>> = (0..m).map(|i| a.row(i).to_vec()).collect();
+        Cholesky::of(m, |i, j| dot(&rows[i], &rows[j]) + if i == j { rho } else { 0.0 })
+    } else {
+        let cols = Columns::new(a);
+        Cholesky::of(n, |i, j| dot(cols.col(i), cols.col(j)) + if i == j { rho } else { 0.0 })
     }
-    let chol = cholesky(&m.view())?;
+    .ok_or_else(singular)?;
     let mut atb = vec![0.0; n];
     a.apply_adjoint(b, &mut atb);
     let target = opts.tol * dot(b, b);
     let (mut z, mut u) = (vec![0.0; n], vec![0.0; n]);
+    let (mut q, mut aq, mut corr) = (vec![0.0; n], vec![0.0; m], vec![0.0; n]);
     let mut gap = f64::INFINITY;
-    let mut rhs = Array2::<C64>::zeros((n, 1));
     for k in 0..opts.max_iter {
         for j in 0..n {
-            rhs[[j, 0]] = C64::new(atb[j] + rho * (z[j] - u[j]), 0.0);
+            q[j] = atb[j] + rho * (z[j] - u[j]);
         }
-        let x = solve_cholesky(&chol.view(), &rhs.view())?;
+        let x = if wide {
+            a.apply(&q, &mut aq);
+            let v = chol.solve(&aq);
+            a.apply_adjoint(&v, &mut corr);
+            q.iter().zip(&corr).map(|(qi, ci)| (qi - ci) / rho).collect()
+        } else {
+            chol.solve(&q)
+        };
         for j in 0..n {
-            let xj = x[[j, 0]].re;
-            z[j] = soft_threshold(xj + u[j], lambda / rho);
-            u[j] += xj - z[j];
+            z[j] = soft_threshold(x[j] + u[j], lambda / rho);
+            u[j] += x[j] - z[j];
         }
         if (k + 1) % 10 == 0 || k + 1 == opts.max_iter {
             gap = lasso_dual_gap(a, b, lambda, &z)?;
@@ -490,18 +606,11 @@ pub struct LarsPath {
 /// [`Error::Numerical`] when the active columns are linearly dependent.
 pub fn lasso_lars_path(a: &ArrayView2<'_, f64>, b: &[f64], lambda_min: f64) -> Result<LarsPath> {
     let (m, n) = check("lasso_lars_path", a, b, lambda_min)?;
-    let cols: Vec<Vec<f64>> = (0..n).map(|j| a.column(j).to_vec()).collect();
+    let cols = Columns::new(a);
+    let dependent = || Error::Numerical("lasso_lars_path: the active columns are linearly dependent".into());
     let mut x = vec![0.0; n];
-    let corr = |x: &[f64]| -> Vec<f64> {
-        let mut r = b.to_vec();
-        for (j, c) in cols.iter().enumerate() {
-            if x[j] != 0.0 {
-                r.iter_mut().zip(c).for_each(|(ri, v)| *ri -= x[j] * v);
-            }
-        }
-        cols.iter().map(|c| dot(c, &r)).collect()
-    };
-    let mut c = corr(&x);
+    // the correlations c = A^T (b − A x), updated along the path
+    let mut c: Vec<f64> = (0..n).map(|j| dot(cols.col(j), b)).collect();
     let Some(j0) = (0..n).max_by(|&i, &j| c[i].abs().total_cmp(&c[j].abs())) else {
         return Ok(LarsPath { lambdas: vec![0.0], coefs: vec![x] });
     };
@@ -510,32 +619,33 @@ pub fn lasso_lars_path(a: &ArrayView2<'_, f64>, b: &[f64], lambda_min: f64) -> R
     if big_c <= lambda_min || big_c == 0.0 {
         return Ok(path);
     }
+    let lambda_min = lambda_min.max(0.0);
+    let tiny = 1e-12 * big_c;
     let mut active = vec![j0];
-    let tiny = 1e-12 * big_c.max(1e-300);
+    let mut is_active = vec![false; n];
+    is_active[j0] = true;
+    let mut chol = Cholesky::default();
+    if !chol.push(&[], dot(cols.col(j0), cols.col(j0))) {
+        return Err(dependent());
+    }
+    let mut u = vec![0.0; m];
+    let mut aj = vec![0.0; n];
     for _ in 0..8 * (n + m).max(1) {
         let s: Vec<f64> = active.iter().map(|&j| c[j].signum()).collect();
-        let k = active.len();
-        let mut g = Array2::<C64>::zeros((k, k));
-        for (p, &i) in active.iter().enumerate() {
-            for (q, &j) in active.iter().enumerate() {
-                g[[p, q]] = C64::new(dot(&cols[i], &cols[j]), 0.0);
-            }
-        }
-        let chol = cholesky(&g.view())
-            .map_err(|_| Error::Numerical("lasso_lars_path: the active columns are linearly dependent".into()))?;
-        let rhs = Array2::from_shape_fn((k, 1), |(p, _)| C64::new(s[p], 0.0));
-        let w: Vec<f64> = solve_cholesky(&chol.view(), &rhs.view())?.column(0).iter().map(|v| v.re).collect();
-        // u = A_A w, a_j = a_j^T u
-        let mut u = vec![0.0; m];
+        let w = chol.solve(&s);
+        // u = A_A w, a_j = a_j^T u: every active correlation decreases at the rate 1
+        u.fill(0.0);
         for (p, &j) in active.iter().enumerate() {
-            u.iter_mut().zip(&cols[j]).for_each(|(ui, v)| *ui += w[p] * v);
+            axpy(w[p], cols.col(j), &mut u);
         }
-        let mut gamma = big_c - lambda_min.max(0.0); // down to λ_min
+        for (j, v) in aj.iter_mut().enumerate() {
+            *v = dot(cols.col(j), &u);
+        }
+        let mut gamma = big_c - lambda_min;
         let mut enter = None;
-        if k < m.min(n) {
-            for j in (0..n).filter(|j| !active.contains(j)) {
-                let aj = dot(&cols[j], &u);
-                for cand in [(big_c - c[j]) / (1.0 - aj), (big_c + c[j]) / (1.0 + aj)] {
+        if active.len() < m.min(n) {
+            for j in (0..n).filter(|&j| !is_active[j]) {
+                for cand in [(big_c - c[j]) / (1.0 - aj[j]), (big_c + c[j]) / (1.0 + aj[j])] {
                     if cand > tiny && cand < gamma {
                         gamma = cand;
                         enter = Some(j);
@@ -555,17 +665,26 @@ pub fn lasso_lars_path(a: &ArrayView2<'_, f64>, b: &[f64], lambda_min: f64) -> R
         for (p, &j) in active.iter().enumerate() {
             x[j] += gamma * w[p];
         }
+        axpy(-gamma, &aj, &mut c);
         big_c -= gamma;
         if let Some(p) = leave {
-            x[active[p]] = 0.0;
-            active.remove(p);
+            let j = active.remove(p);
+            x[j] = 0.0;
+            is_active[j] = false;
+            // a removal is rare: the factor is rebuilt
+            chol = Cholesky::of(active.len(), |p, q| dot(cols.col(active[p]), cols.col(active[q])))
+                .ok_or_else(dependent)?;
         } else if let Some(j) = enter {
+            let cross: Vec<f64> = active.iter().map(|&i| dot(cols.col(i), cols.col(j))).collect();
+            if !chol.push(&cross, dot(cols.col(j), cols.col(j))) {
+                return Err(dependent());
+            }
             active.push(j);
+            is_active[j] = true;
         }
-        c = corr(&x);
         path.lambdas.push(big_c.max(0.0));
         path.coefs.push(x.clone());
-        if big_c <= lambda_min.max(0.0) + tiny || active.is_empty() {
+        if big_c <= lambda_min + tiny || active.is_empty() {
             break;
         }
     }
@@ -603,41 +722,41 @@ pub fn lasso_lars(a: &ArrayView2<'_, f64>, b: &[f64], lambda: f64) -> Result<Vec
 /// [`Error::Numerical`] when the selected columns are linearly dependent.
 pub fn omp(a: &ArrayView2<'_, f64>, b: &[f64], n_nonzero: usize, tol: Option<f64>) -> Result<Vec<f64>> {
     let (m, n) = check("omp", a, b, 0.0)?;
-    let cols: Vec<Vec<f64>> = (0..n).map(|j| a.column(j).to_vec()).collect();
+    let cols = Columns::new(a);
     let mut x = vec![0.0; n];
     let mut support: Vec<usize> = Vec::new();
+    let mut in_support = vec![false; n];
+    let mut chol = Cholesky::default();
+    let mut atb_s: Vec<f64> = Vec::new();
     let mut r = b.to_vec();
     while support.len() < n_nonzero.min(n).min(m) {
         if tol.is_some_and(|t| dot(&r, &r) <= t) {
             break;
         }
-        let Some(j) = (0..n)
-            .filter(|j| !support.contains(j))
-            .max_by(|&i, &j| dot(&cols[i], &r).abs().total_cmp(&dot(&cols[j], &r).abs()))
-        else {
-            break;
-        };
-        if dot(&cols[j], &r) == 0.0 {
-            break;
-        }
-        support.push(j);
-        let k = support.len();
-        let mut g = Array2::<C64>::zeros((k, k));
-        let mut rhs = Array2::<C64>::zeros((k, 1));
-        for (p, &i) in support.iter().enumerate() {
-            rhs[[p, 0]] = C64::new(dot(&cols[i], b), 0.0);
-            for (q, &l) in support.iter().enumerate() {
-                g[[p, q]] = C64::new(dot(&cols[i], &cols[l]), 0.0);
+        let mut best = None;
+        let mut best_c = 0.0f64;
+        for j in (0..n).filter(|&j| !in_support[j]) {
+            let cj = dot(cols.col(j), &r).abs();
+            if cj > best_c {
+                best_c = cj;
+                best = Some(j);
             }
         }
-        let chol = cholesky(&g.view())
-            .map_err(|_| Error::Numerical("omp: the selected columns are linearly dependent".into()))?;
-        let z = solve_cholesky(&chol.view(), &rhs.view())?;
-        x.fill(0.0);
+        let Some(j) = best else {
+            break;
+        };
+        let cross: Vec<f64> = support.iter().map(|&i| dot(cols.col(i), cols.col(j))).collect();
+        if !chol.push(&cross, dot(cols.col(j), cols.col(j))) {
+            return Err(Error::Numerical("omp: the selected columns are linearly dependent".into()));
+        }
+        support.push(j);
+        in_support[j] = true;
+        atb_s.push(dot(cols.col(j), b));
+        let z = chol.solve(&atb_s);
         r.copy_from_slice(b);
         for (p, &i) in support.iter().enumerate() {
-            x[i] = z[[p, 0]].re;
-            r.iter_mut().zip(&cols[i]).for_each(|(ri, v)| *ri -= x[i] * v);
+            x[i] = z[p];
+            axpy(-z[p], cols.col(i), &mut r);
         }
     }
     Ok(x)
@@ -646,7 +765,7 @@ pub fn omp(a: &ArrayView2<'_, f64>, b: &[f64], n_nonzero: usize, tol: Option<f64
 #[cfg(test)]
 mod tests {
     use super::*;
-    use ndarray::array;
+    use ndarray::{Array2, array};
 
     fn problem() -> (Array2<f64>, Vec<f64>) {
         // a fixed, well-conditioned 8 × 5 problem whose solution has two zeros at λ = 1
