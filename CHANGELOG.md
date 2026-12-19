@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.2 — 2026-12-19
 
 - `dspnum-math::sparse`: the LASSO, $\frac{1}{2}\|Ax - b\|^{2} + \lambda\|x\|_{1}$, by
   ISTA, FISTA (with the adaptive restart), coordinate descent, ADMM and the LARS homotopy
