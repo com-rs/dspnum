@@ -26,6 +26,12 @@ fn the_error_functions_are_those_of_scipy() {
     one("erf", "x", erf, 1e-15, 1e-16);
     one("erfc", "x", erfc, 1e-14, 0.0);
     one("erfcinv", "y", erfcinv, 1e-14, 1e-15);
+    // no absolute tolerance: the relative accuracy holds where the inverse vanishes
+    one("erfcinv_hard", "y", erfcinv, 1e-14, 0.0);
+    assert!(erfcinv(f64::NAN).is_nan() && qfuncinv(f64::NAN).is_nan());
+    assert_eq!((erfcinv(0.0), erfcinv(1.0), erfcinv(2.0)), (f64::INFINITY, 0.0, f64::NEG_INFINITY));
+    // the smallest number: SciPy gives an infinity, the inverse is 27.2
+    assert!((erfcinv(5e-324) - 27.2).abs() < 0.1, "{}", erfcinv(5e-324));
 }
 
 #[test]

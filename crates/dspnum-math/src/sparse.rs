@@ -210,7 +210,7 @@ pub fn soft_threshold(v: f64, t: f64) -> f64 {
 
 /// $\sum_{i} a_{i} b_{i}$ with eight partial sums: a fixed order of operations (no fused
 /// multiply-add) that the compiler can vectorize without a chain of dependent additions.
-fn dot(a: &[f64], b: &[f64]) -> f64 {
+pub(crate) fn dot(a: &[f64], b: &[f64]) -> f64 {
     let n = a.len().min(b.len());
     let (ca, cb) = (a[..n].chunks_exact(8), b[..n].chunks_exact(8));
     let (ra, rb) = (ca.remainder(), cb.remainder());
@@ -228,7 +228,7 @@ fn dot(a: &[f64], b: &[f64]) -> f64 {
 }
 
 /// $y \leftarrow y + \alpha x$.
-fn axpy(alpha: f64, x: &[f64], y: &mut [f64]) {
+pub(crate) fn axpy(alpha: f64, x: &[f64], y: &mut [f64]) {
     for (yi, xi) in y.iter_mut().zip(x) {
         *yi += alpha * xi;
     }

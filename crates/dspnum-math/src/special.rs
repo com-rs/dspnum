@@ -263,15 +263,45 @@ pub fn erfc(x: f64) -> f64 {
     if x < 0.0 { 2.0 - r } else { r }
 }
 
-/// Inverse of [`erfc`] on `(0, 2)`, by bisection (`±∞` at the ends).
+/// Inverse of [`erfc`] on `(0, 2)` (`±∞` at the ends and beyond, NaN of a NaN).
+///
+/// Three steps of Halley's method, $x \leftarrow x + d / (1 - x d)$ with
+/// $d = \frac{\sqrt{\pi}}{2} e^{x^{2}} (\operatorname{erfc}(x) - q)$, from the rational
+/// approximation of Abramowitz & Stegun, eq. 26.2.23 (absolute error below
+/// $4.5 \cdot 10^{-4}$), on $q = \min(y, 2 - y)$; above $q = 1/2$ the difference is
+/// $(1 - q) - \operatorname{erf}(x)$, which keeps the relative accuracy (about
+/// $10^{-15}$) where the inverse vanishes.
+///
+/// # Examples
+/// ```
+/// use dspnum_math::{erfc, erfcinv};
+/// assert!((erfcinv(erfc(1.3)) - 1.3).abs() < 1e-14);
+/// // near 1, erfcinv(1 + e) = -e sqrt(pi) / 2
+/// let e = 2f64.powi(-40);
+/// assert!((erfcinv(1.0 + e) / (-e * std::f64::consts::PI.sqrt() / 2.0) - 1.0).abs() < 1e-14);
+/// ```
 pub fn erfcinv(y: f64) -> f64 {
+    if y.is_nan() {
+        return f64::NAN;
+    }
     if y <= 0.0 {
         return f64::INFINITY;
     }
     if y >= 2.0 {
         return f64::NEG_INFINITY;
     }
-    bisect(|x| erfc(x) > y, -27.0, 27.0, 200)
+    let q = y.min(2.0 - y);
+    // ln(q / 2), without the underflow of q / 2 at the smallest numbers
+    let t = (-2.0 * (q.ln() - std::f64::consts::LN_2)).sqrt();
+    let num = 2.515_517 + t * (0.802_853 + t * 0.010_328);
+    let den = 1.0 + t * (1.432_788 + t * (0.189_269 + t * 0.001_308));
+    let mut x = (t - num / den) / std::f64::consts::SQRT_2;
+    for _ in 0..3 {
+        let excess = if q > 0.5 { (1.0 - q) - erf(x) } else { erfc(x) - q };
+        let d = excess / (std::f64::consts::FRAC_2_SQRT_PI * (-x * x).exp());
+        x += d / (1.0 - x * d);
+    }
+    if y <= 1.0 { x } else { -x }
 }
 
 /// Gaussian tail probability `Q(x) = P(N(0,1) > x) = ½ erfc(x/√2)`.

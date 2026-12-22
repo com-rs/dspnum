@@ -6,7 +6,8 @@
 //! - [`roots`]: the roots of a polynomial with real coefficients by the Durand–Kerner
 //!   iteration (the simultaneous Newton steps of Weierstrass), polished by Newton's
 //!   method: the poles of analogue filter prototypes (the reverse Bessel polynomial of a
-//!   Bessel filter), small degrees;
+//!   Bessel filter), small degrees; when the iteration fails (a multiple root, a badly
+//!   scaled polynomial), the eigenvalues of the companion matrix instead;
 //! - [`complex_roots`]: the roots of a polynomial with complex coefficients, the
 //!   eigenvalues of its companion matrix by the shifted QR iteration of
 //!   [`crate::linalg`] (the method of `numpy.roots`): the general case, any degree
@@ -68,9 +69,15 @@ fn horner(coeffs: &[f64], z: C64) -> C64 {
 /// term first), in no particular order; conjugate pairs come out as such to the
 /// tolerance of the iteration ($10^{-12}$ relative, then polished).
 ///
+/// When the iteration does not converge in 500 steps or leaves the finite numbers (a
+/// multiple root, coefficients of very different magnitudes), the roots are those of
+/// [`complex_roots`] on $p(s y)$, $s = |c_{0}/c_{n}|^{1/n}$, whose first and last
+/// coefficients have one magnitude. A root of multiplicity $m$ is then known to about
+/// $\varepsilon^{1/m}$, as in `numpy.roots`.
+///
 /// # Errors
 /// [`dspnum_core::Error::Config`] for a degree below 1 or a zero leading coefficient,
-/// [`dspnum_core::Error::Numerical`] if the iteration does not converge in 500 steps.
+/// [`dspnum_core::Error::Numerical`] if neither method converges to $n$ finite roots.
 ///
 /// # Examples
 /// ```
@@ -87,6 +94,13 @@ pub fn roots(coeffs: &[f64]) -> Result<Vec<C64>> {
     ensure(coeffs[n] != 0.0 && coeffs.iter().all(|c| c.is_finite()), || {
         "the leading coefficient must be finite and non-zero".into()
     })?;
+    durand_kerner(coeffs).map_or_else(|| scaled_companion_roots(coeffs), Ok)
+}
+
+/// The Durand–Kerner iteration of [`roots`], polished; `None` when it does not converge
+/// to finite values.
+fn durand_kerner(coeffs: &[f64]) -> Option<Vec<C64>> {
+    let n = coeffs.len() - 1;
     let monic: Vec<f64> = coeffs.iter().map(|c| c / coeffs[n]).collect();
     // a radius that bounds the roots (Cauchy), starting points spread on it
     let radius = 1.0 + monic[..n].iter().fold(0.0f64, |m, c| m.max(c.abs()));
@@ -102,13 +116,17 @@ pub fn roots(coeffs: &[f64]) -> Result<Vec<C64>> {
             z[i] -= step;
             largest = largest.max(step.norm() / z[i].norm().max(1.0));
         }
+        // `f64::max` drops a NaN: without this test a diverged iteration passes for converged
+        if z.iter().any(|zi| !zi.is_finite()) {
+            return None;
+        }
         if largest < 1e-12 {
             converged = true;
             break;
         }
     }
     if !converged {
-        return Err(Error::Numerical("the roots did not converge".into()));
+        return None;
     }
     // Newton polish on the original polynomial
     let derivative: Vec<f64> = (1..=n).map(|k| k as f64 * coeffs[k]).collect();
@@ -119,6 +137,20 @@ pub fn roots(coeffs: &[f64]) -> Result<Vec<C64>> {
                 *zi -= horner(coeffs, *zi) / d;
             }
         }
+    }
+    z.iter().all(|zi| zi.is_finite()).then_some(z)
+}
+
+/// The roots of $p(s y)$ by [`complex_roots`], times $s = |c_{0}/c_{n}|^{1/n}$.
+fn scaled_companion_roots(coeffs: &[f64]) -> Result<Vec<C64>> {
+    let n = coeffs.len() - 1;
+    let ratio = (coeffs[0] / coeffs[n]).abs().powf(1.0 / n as f64);
+    let s = if ratio > 0.0 && ratio.is_finite() { ratio } else { 1.0 };
+    let scaled: Vec<C64> = coeffs.iter().enumerate().map(|(k, &c)| C64::new(c * s.powf(k as f64), 0.0)).collect();
+    let z: Vec<C64> = complex_roots(&scaled)?.into_iter().map(|y| y * s).collect();
+    // a leading coefficient below the floor of `complex_roots` loses roots
+    if z.len() != n || z.iter().any(|zi| !zi.is_finite()) {
+        return Err(Error::Numerical("the roots did not converge".into()));
     }
     Ok(z)
 }
@@ -186,6 +218,29 @@ mod tests {
         }
         assert!(roots(&[1.0]).is_err());
         assert!(roots(&[1.0, 0.0]).is_err());
+    }
+
+    #[test]
+    fn a_failed_iteration_never_passes_for_roots() {
+        // Durand–Kerner overflows on (x - 1)…(x - 20) and crawls on (x - 1)^4
+        let product = |r: &[f64]| {
+            r.iter().fold(vec![1.0], |p: Vec<f64>, &a| {
+                let mut q = vec![0.0; p.len() + 1];
+                for (i, c) in p.iter().enumerate() {
+                    q[i + 1] += c;
+                    q[i] -= a * c;
+                }
+                q
+            })
+        };
+        let wilkinson: Vec<f64> = (1..=20).map(f64::from).collect();
+        let r = sorted(roots(&product(&wilkinson)).unwrap());
+        assert_eq!(r.len(), 20);
+        assert!(r.iter().all(|z| z.is_finite()));
+        assert!((r[0] - 1.0).norm() < 1e-8, "{}", r[0]);
+        for z in roots(&product(&[1.0; 4])).unwrap() {
+            assert!((z - 1.0).norm() < 1e-3, "{z}");
+        }
     }
 
     fn sorted(mut v: Vec<C64>) -> Vec<C64> {

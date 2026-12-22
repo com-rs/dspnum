@@ -106,6 +106,8 @@ def m_special() -> dict:
     )
     xt = np.array([0.3, 1.0, 3.0, 5.0, 8.0, 10.0, 15.0, 20.0, 26.0])  # the tail of erfc
     y = np.array([1e-12, 1e-6, 0.01, 0.3, 0.9, 1.0, 1.5, 1.99])
+    # the neighbourhood of 1, where the inverse vanishes, both sides of 1/2 and the tails
+    yh = np.array([1 - 1e-12, 1 + 1e-12, 1 - 1e-6, 1 + 1e-4, 0.4999, 0.5001, 1e-300, 2 - 1e-15])
     pq = np.array([1e-12, 1e-6, 1e-3, 0.05, 0.3, 0.5, 0.7, 0.999])
     xf = np.concatenate(
         [[0.1, 0.5, 1.0, 1.4999, 1.5, 2.0, 3.7, 10.0, 31.4, -2.5], rng.uniform(0, 40, 10)]
@@ -134,6 +136,7 @@ def m_special() -> dict:
             special.erfc(np.concatenate([x, xt])),
         ),
         "erfcinv": case("scipy.special.erfcinv(y)", {"y": y}, special.erfcinv(y)),
+        "erfcinv_hard": case("scipy.special.erfcinv(y)", {"y": yh}, special.erfcinv(yh)),
         "qfunc": case(
             "scipy.stats.norm.sf(x)",
             {"x": np.concatenate([x, xt])},
@@ -240,6 +243,18 @@ def m_linalg() -> dict:
     an = np.abs(rng.standard_normal((10, 3)))
     bn = rng.standard_normal(10)
     eig = np.linalg.eigvals(sq)
+    # the powers of t on [0, 1]: a condition number of about 4e6
+    aill = np.vander(np.linspace(0, 1, 30), 10, increasing=True)
+    bill = np.sin(5 * aill[:, 1])
+    # more columns than rows, of very different scales: dspnum 0.1.2 looped for ever
+    aw = np.array(
+        [
+            [-15.9, -0.000276, 9.77e-05, -130000.0],
+            [-94.1, 0.000162, 8.28e-05, 60800.0],
+        ]
+    )
+    bw = np.array([0.495, 0.416])
+    asm = 1e-13 * an  # no scale is negligible by itself
     return {
         "hermitian": case("a.conj().T", {"a": a}, a.conj().T),
         "matmul": case("numpy.matmul(a, b)", {"a": a, "b": b}, a @ b),
@@ -282,7 +297,18 @@ def m_linalg() -> dict:
             {"a": ar, "b": br},
             np.linalg.lstsq(ar, br, rcond=None)[0],
         ),
+        "lstsq_ill_conditioned": case(
+            "numpy.linalg.lstsq(a, b)[0]",
+            {"a": aill, "b": bill},
+            np.linalg.lstsq(aill, bill, rcond=None)[0],
+        ),
         "nnls": case("scipy.optimize.nnls(a, b)[0]", {"a": an, "b": bn}, optimize.nnls(an, bn)[0]),
+        "nnls_wide": case(
+            "scipy.optimize.nnls(a, b)[0]", {"a": aw, "b": bw}, optimize.nnls(aw, bw)[0]
+        ),
+        "nnls_small": case(
+            "scipy.optimize.nnls(a, b)[0]", {"a": asm, "b": bn}, optimize.nnls(asm, bn)[0]
+        ),
         "nnls_minimax": case(
             "scipy.optimize.linprog: min t, -t <= a x - b <= t, x >= 0 (the objective t)",
             {"a": an, "b": bn},
@@ -307,9 +333,15 @@ def m_polynomial() -> dict:
     c = rng.standard_normal(9)
     cc = cnoise(rng, 7)
     z = cnoise(rng, 5)
+    wilkinson = np.poly(np.arange(1, 11))[::-1]
+    double = np.poly([0.5, 0.5, -2.0, 3.0])[::-1]
     return {
         # dspnum takes the lowest power first, NumPy the highest
         "roots": case("numpy.roots(c[::-1])", {"c": c}, np.roots(c[::-1])),
+        "roots_wilkinson": case(
+            "numpy.roots(c[::-1])", {"c": wilkinson}, np.roots(wilkinson[::-1])
+        ),
+        "roots_double": case("numpy.roots(c[::-1])", {"c": double}, np.roots(double[::-1])),
         "complex_roots": case("numpy.roots(c[::-1])", {"c": cc}, np.roots(cc[::-1])),
         "evaluate": case("numpy.polyval(c[::-1], z)", {"c": cc, "z": z}, np.polyval(cc[::-1], z)),
     }
@@ -673,6 +705,13 @@ def m_filter() -> dict:
             {"order": order, "fc": fc, "fs": fs, "f": f, "x": x},
             {"gain": np.abs(signal.sosfreqz(sos, worN=f, fs=fs)[1]), "y": signal.sosfilt(sos, x)},
         )
+    # the highest order of `Iir::bessel`
+    sos = signal.bessel(11, 15.0, fs=fs, output="sos", norm="mag")
+    out["bessel_11"] = case(
+        "scipy.signal.bessel(order, fc, fs=fs, output='sos', norm='mag'): |sosfreqz| and sosfilt",
+        {"order": 11, "fc": 15.0, "fs": fs, "f": f, "x": x},
+        {"gain": np.abs(signal.sosfreqz(sos, worN=f, fs=fs)[1]), "y": signal.sosfilt(sos, x)},
+    )
     hr = rng.standard_normal(10)
     out["normalize_energy"] = case("h / numpy.linalg.norm(h)", {"h": hr}, hr / np.linalg.norm(hr))
     return out

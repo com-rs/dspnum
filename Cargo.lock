@@ -10,7 +10,7 @@ checksum = "107d767ae7f210ff0fc54d5c3a5b82d419af40bac5d038cc0a8a85c1c9720d0c"
 
 [[package]]
 name = "dspnum-core"
-version = "0.1.2"
+version = "0.1.3"
 dependencies = [
  "ndarray",
  "num-complex",
@@ -19,7 +19,7 @@ dependencies = [
 
 [[package]]
 name = "dspnum-math"
-version = "0.1.2"
+version = "0.1.3"
 dependencies = [
  "dspnum-core",
  "ndarray",
@@ -29,7 +29,7 @@ dependencies = [
 
 [[package]]
 name = "dspnum-oracle"
-version = "0.1.2"
+version = "0.1.3"
 dependencies = [
  "dspnum-core",
  "dspnum-math",
@@ -41,7 +41,7 @@ dependencies = [
 
 [[package]]
 name = "dspnum-signal"
-version = "0.1.2"
+version = "0.1.3"
 dependencies = [
  "dspnum-core",
  "dspnum-math",

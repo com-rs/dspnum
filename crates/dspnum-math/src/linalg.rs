@@ -47,6 +47,7 @@
 //! 1. G. H. Golub and C. F. Van Loan, *Matrix Computations*, 4th ed., Johns Hopkins
 //!    University Press, 2013 (Sec. 5.2, 4.2, 8.6; 7.4–7.5 for the eigenvalues).
 
+use crate::sparse::{axpy, dot};
 use crate::{C64, SCALE_FLOOR};
 use dspnum_core::{Error, Result};
 use ndarray::{Array2, ArrayView2, ShapeBuilder};
@@ -330,34 +331,60 @@ pub fn solve_tridiagonal(lower: &[f64], diag: &[f64], upper: &[f64], rhs: &[C64]
     d
 }
 
-/// The least-squares solution of a small real system `cols · x = b` by the normal
-/// equations and Gaussian elimination with partial pivoting (`None` if singular).
+/// The norm below which the part of a unit column outside the span of the previous ones
+/// is a rounding error: the columns are linearly dependent.
+const DEPENDENT_COLUMN: f64 = 1e-14;
+
+/// The least-squares solution of a small real system `cols · x = b` (`None` when the
+/// columns are linearly dependent, more columns than rows included).
+///
+/// The QR decomposition of the columns scaled to a unit norm, by modified Gram–Schmidt
+/// with one re-orthogonalisation pass, `b` orthogonalised as a last column: the error
+/// grows with the condition number, not with its square as for the normal equations, and
+/// the scale of a column does not matter.
 fn real_lstsq(cols: &[&[f64]], b: &[f64]) -> Option<Vec<f64>> {
     let n = cols.len();
-    let mut m: Vec<Vec<f64>> = (0..n)
-        .map(|i| {
-            let mut row: Vec<f64> = (0..n).map(|j| cols[i].iter().zip(cols[j]).map(|(u, v)| u * v).sum()).collect();
-            row.push(cols[i].iter().zip(b).map(|(u, v)| u * v).sum());
-            row
-        })
-        .collect();
-    for k in 0..n {
-        let p = (k..n).max_by(|&i, &j| m[i][k].abs().total_cmp(&m[j][k].abs()))?;
-        if m[p][k].abs() < 1e-300 {
+    if n > b.len() {
+        return None;
+    }
+    let mut q: Vec<Vec<f64>> = Vec::with_capacity(n);
+    let mut norms = Vec::with_capacity(n);
+    let mut r = vec![vec![0.0; n]; n];
+    for (j, col) in cols.iter().enumerate() {
+        let norm = dot(col, col).sqrt();
+        if !(norm > 0.0 && norm.is_finite()) {
             return None;
         }
-        m.swap(k, p);
-        for i in k + 1..n {
-            let f = m[i][k] / m[k][k];
-            for j in k..=n {
-                m[i][j] -= f * m[k][j];
+        let mut v: Vec<f64> = col.iter().map(|x| x / norm).collect();
+        for _pass in 0..2 {
+            for (k, qk) in q.iter().enumerate() {
+                let c = dot(qk, &v);
+                r[k][j] += c;
+                axpy(-c, qk, &mut v);
             }
         }
+        r[j][j] = dot(&v, &v).sqrt();
+        if r[j][j] <= DEPENDENT_COLUMN {
+            return None;
+        }
+        for x in &mut v {
+            *x /= r[j][j];
+        }
+        q.push(v);
+        norms.push(norm);
     }
+    let mut rest = b.to_vec();
     let mut x = vec![0.0; n];
+    for (xk, qk) in x.iter_mut().zip(&q) {
+        *xk = dot(qk, &rest);
+        axpy(-*xk, qk, &mut rest);
+    }
     for k in (0..n).rev() {
-        let s: f64 = (k + 1..n).map(|j| m[k][j] * x[j]).sum();
-        x[k] = (m[k][n] - s) / m[k][k];
+        let s: f64 = (k + 1..n).map(|j| r[k][j] * x[j]).sum();
+        x[k] = (x[k] - s) / r[k][k];
+    }
+    for (xk, norm) in x.iter_mut().zip(&norms) {
+        *xk /= norm;
     }
     Some(x)
 }
@@ -367,7 +394,10 @@ fn real_lstsq(cols: &[&[f64]], b: &[f64]) -> Option<Vec<f64>> {
 /// ch. 23): a variable enters the passive set when its gradient is positive, the
 /// unconstrained least-squares solution on the passive set is taken when it is
 /// positive, otherwise the step stops at the first variable that reaches zero, which
-/// leaves the set. `a` is $m \times n$ (rows: observations), `b` has $m$ entries.
+/// leaves the set. A variable whose column depends on those of the passive set, or that
+/// would enter with a value that is not positive (a gradient of rounding errors), waits
+/// for the next change of the set, so the algorithm always ends; the test of the
+/// gradient follows the scale of every column. `a` is $m \times n$ (rows: observations), `b` has $m$ entries.
 ///
 /// # Errors
 /// [`Error::Shape`] when `b` has not as many entries as `a` has rows.
@@ -392,41 +422,60 @@ pub fn nnls(a: &ArrayView2<'_, f64>, b: &[f64]) -> Result<Vec<f64>> {
     let mut passive = vec![false; n];
     let residual =
         |x: &[f64]| -> Vec<f64> { (0..m).map(|i| b[i] - (0..n).map(|j| cols[j][i] * x[j]).sum::<f64>()).collect() };
-    let scale = b.iter().map(|v| v.abs()).fold(0.0, f64::max).max(1e-300);
-    for _ in 0..3 * n.max(1) {
+    let max_abs = |v: &[f64]| v.iter().map(|x| x.abs()).fold(0.0, f64::max);
+    let scale = max_abs(b);
+    let floor: Vec<f64> = cols.iter().map(|c| 1e-12 * scale * max_abs(c)).collect();
+    // the variables refused since the last change of the passive set
+    let mut refused = vec![false; n];
+    let mut steps = 0;
+    while steps < 3 * n {
         let r = residual(&x);
-        let w: Vec<f64> = (0..n).map(|j| cols[j].iter().zip(&r).map(|(u, v)| u * v).sum()).collect();
-        let Some(j) = (0..n).filter(|&j| !passive[j] && w[j] > 1e-12 * scale).max_by(|&i, &j| w[i].total_cmp(&w[j]))
+        let w: Vec<f64> = cols.iter().map(|c| c.iter().zip(&r).map(|(u, v)| u * v).sum()).collect();
+        let Some(entering) =
+            (0..n).filter(|&j| !passive[j] && !refused[j] && w[j] > floor[j]).max_by(|&i, &j| w[i].total_cmp(&w[j]))
         else {
             break;
         };
-        passive[j] = true;
+        passive[entering] = true;
+        let mut entered = false;
+        // every pass but the last takes one variable or more out of the set
         loop {
             let set: Vec<usize> = (0..n).filter(|&j| passive[j]).collect();
             let sub: Vec<&[f64]> = set.iter().map(|&j| cols[j].as_slice()).collect();
-            let Some(z) = real_lstsq(&sub, b) else {
-                passive[j] = false;
-                break;
-            };
-            if z.iter().all(|v| *v > 0.0) {
-                for (q, &j) in set.iter().enumerate() {
-                    x[j] = z[q];
+            let z = real_lstsq(&sub, b).filter(|z| z.iter().all(|v| v.is_finite()));
+            let accepted = z.filter(|z| entered || set.iter().zip(z).all(|(&j, v)| j != entering || *v > 0.0));
+            let Some(z) = accepted else {
+                if !entered {
+                    passive[entering] = false;
+                    refused[entering] = true;
                 }
                 break;
-            }
-            let alpha = set
+            };
+            entered = true;
+            // the first variable to reach zero on the way from x to z
+            let blocking = set
                 .iter()
                 .zip(&z)
                 .filter(|(_, v)| **v <= 0.0)
-                .map(|(&j, v)| x[j] / (x[j] - v))
-                .fold(f64::INFINITY, f64::min);
-            for (q, &j) in set.iter().enumerate() {
-                x[j] += alpha * (z[q] - x[j]);
-                if x[j] <= 1e-15 * scale {
+                .map(|(&j, v)| (x[j] / (x[j] - v), j))
+                .min_by(|a, b| a.0.total_cmp(&b.0));
+            let Some((alpha, out)) = blocking else {
+                for (&j, v) in set.iter().zip(&z) {
+                    x[j] = *v;
+                }
+                break;
+            };
+            for (&j, v) in set.iter().zip(&z) {
+                x[j] += alpha * (v - x[j]);
+                if j == out || x[j] <= 0.0 {
                     x[j] = 0.0;
                     passive[j] = false;
                 }
             }
+        }
+        if entered {
+            refused.fill(false);
+            steps += 1;
         }
     }
     Ok(x)
@@ -476,12 +525,14 @@ pub fn nnls_minimax(a: &ArrayView2<'_, f64>, b: &[f64], iters: usize) -> Result<
     Ok(best.map_or_else(|| vec![0.0; n], |(_, x)| x))
 }
 
-/// The least-squares solution of `a · x = b` for a small real matrix (normal equations
-/// and Gaussian elimination with partial pivoting).
+/// The least-squares solution of `a · x = b` for a small real matrix of full column rank,
+/// by the QR decomposition of its scaled columns (modified Gram–Schmidt with one
+/// re-orthogonalisation pass).
 ///
 /// # Errors
 /// [`Error::Shape`] when `b` has not as many entries as `a` has rows,
-/// [`Error::Numerical`] when the normal equations are singular.
+/// [`Error::Numerical`] when the columns of `a` are linearly dependent, more columns than
+/// rows included (`numpy.linalg.lstsq` returns the solution of least norm).
 pub fn lstsq(a: &ArrayView2<'_, f64>, b: &[f64]) -> Result<Vec<f64>> {
     let (m, n) = a.dim();
     if b.len() != m {
@@ -489,7 +540,7 @@ pub fn lstsq(a: &ArrayView2<'_, f64>, b: &[f64]) -> Result<Vec<f64>> {
     }
     let cols: Vec<Vec<f64>> = (0..n).map(|j| a.column(j).to_vec()).collect();
     let refs: Vec<&[f64]> = cols.iter().map(Vec::as_slice).collect();
-    real_lstsq(&refs, b).ok_or_else(|| Error::Numerical("lstsq: singular normal equations".into()))
+    real_lstsq(&refs, b).ok_or_else(|| Error::Numerical("lstsq: the columns are linearly dependent".into()))
 }
 
 /// The iterations allowed per eigenvalue before [`eigenvalues`] gives up.

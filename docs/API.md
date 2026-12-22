@@ -174,7 +174,7 @@ one layer down, instead of written again (`docs/ARCHITECTURE.md`, placement).
 - `fn solve_tridiagonal(lower: &[f64], diag: &[f64], upper: &[f64], rhs: &[C64]) -> Vec<C64>` — The solution of the tridiagonal system `lower[i] u[i-1] + diag[i] u[i] + upper[i]
 - `fn nnls(a: &ArrayView2<'_, f64>, b: &[f64]) -> Result<Vec<f64>>` — Non-negative least squares: the $x \ge 0$ that minimises $\|A x - b\|_{2}$, by the
 - `fn nnls_minimax(a: &ArrayView2<'_, f64>, b: &[f64], iters: usize) -> Result<Vec<f64>>` — Non-negative minimax fit: the $x \ge 0$ that minimises $\max_{i} |(A x - b)_{i}|$, by
-- `fn lstsq(a: &ArrayView2<'_, f64>, b: &[f64]) -> Result<Vec<f64>>` — The least-squares solution of `a · x = b` for a small real matrix (normal equations
+- `fn lstsq(a: &ArrayView2<'_, f64>, b: &[f64]) -> Result<Vec<f64>>` — The least-squares solution of `a · x = b` for a small real matrix of full column rank,
 - `fn eigenvalues(a: &ArrayView2<'_, C64>) -> Result<Vec<C64>>` — The eigenvalues of the square matrix `a`, in the order of their deflation (see the
 
 ### `src/polynomial.rs`
@@ -238,7 +238,7 @@ one layer down, instead of written again (`docs/ARCHITECTURE.md`, placement).
 ### `src/special.rs`
 
 - `fn erfc(x: f64) -> f64`
-- `fn erfcinv(y: f64) -> f64` — Inverse of [`erfc`] on `(0, 2)`, by bisection (`±∞` at the ends).
+- `fn erfcinv(y: f64) -> f64` — Inverse of [`erfc`] on `(0, 2)` (`±∞` at the ends and beyond, NaN of a NaN).
 - `fn qfunc(x: f64) -> f64` — Gaussian tail probability `Q(x) = P(N(0,1) > x) = ½ erfc(x/√2)`.
 - `fn qfuncinv(p: f64) -> f64` — Inverse of [`qfunc`] on $(0, 1)$: $Q^{-1}(p) = \sqrt{2}\, \operatorname{erfc}^{-1}(2p)$
 - `fn normal_pdf(x: f64) -> f64` — The standard normal density $\varphi(x) = e^{-x^{2}/2}/\sqrt{2\pi}$ (its
@@ -303,7 +303,7 @@ one layer down, instead of written again (`docs/ARCHITECTURE.md`, placement).
 - `fn moving_average(x: &[C64], n: usize) -> Vec<C64>` — Centred moving average over `n` samples, zeros outside the signal
 - `struct Iir` — An infinite impulse response low-pass filter designed from an analogue prototype by
 - `fn Iir::butterworth(order: usize, fc_hz: f64, fs_hz: f64) -> Result<Iir>` — The Butterworth low-pass of order `order` (1 to 32) and 3-dB cut-off `fc_hz` at
-- `fn Iir::bessel(order: usize, fc_hz: f64, fs_hz: f64) -> Result<Iir>` — The Bessel (Thomson) low-pass of order `order` (1 to 32) and 3-dB cut-off `fc_hz`
+- `fn Iir::bessel(order: usize, fc_hz: f64, fs_hz: f64) -> Result<Iir>` — The Bessel (Thomson) low-pass of order `order` (1 to 11) and 3-dB cut-off `fc_hz`
 - `fn Iir::order(&self) -> usize` — The order.
 - `fn Iir::gain_at(&self, f_hz: f64) -> f64` — The magnitude of the frequency response at `f_hz` (Hz).
 - `fn Iir::filter(&self, x: &[C64]) -> Vec<C64>` — Filter `x` from rest (direct form II transposed, section after section).

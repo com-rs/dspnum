@@ -113,6 +113,19 @@ fn the_least_squares_solvers_are_those_of_numpy_and_scipy() {
     let c = o.case("nnls");
     let (a, b) = (rmatrix(c.input("a")), reals(c.input("b")));
     assert_close(&c.name, &nnls(&a.view(), &b).unwrap(), &reals(c.output()), 1e-12, 1e-13);
+    // the normal equations left errors above 1e-5 on the first one, whose
+    // condition number is about 4e6
+    let c = o.case("lstsq_ill_conditioned");
+    let got = lstsq(&rmatrix(c.input("a")).view(), &reals(c.input("b"))).unwrap();
+    assert_close(&c.name, &got, &reals(c.output()), 1e-7, 1e-8);
+    for name in ["nnls_wide", "nnls_small"] {
+        let c = o.case(name);
+        let got = nnls(&rmatrix(c.input("a")).view(), &reals(c.input("b"))).unwrap();
+        assert_close(&c.name, &got, &reals(c.output()), 1e-12, 0.0);
+    }
+    // the columns (1, 1) and (2, 2), then more columns than rows
+    assert!(lstsq(&ndarray::array![[1.0, 2.0], [1.0, 2.0]].view(), &[1.0, 2.0]).is_err());
+    assert!(lstsq(&ndarray::array![[1.0, 2.0]].view(), &[1.0]).is_err());
     // the minimax fit is iterative (200 reweighted solves): its largest residual against
     // the optimum of the linear programme of SciPy
     let c = o.case("nnls_minimax");

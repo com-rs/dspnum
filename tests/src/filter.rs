@@ -94,7 +94,8 @@ fn the_iir_filters_are_those_of_scipy() {
             let iir = design(int(c.input("order")), real(c.input("fc")), real(c.input("fs"))).unwrap();
             let order = int(c.input("order"));
             assert_eq!(iir.order(), order, "{}", c.name);
-            let rtol = 1e-14 * (order * order) as f64;
+            // the coefficients of the Bessel polynomial of order 11 reach 1e13
+            let rtol = if order > 8 { 1e-10 } else { 1e-14 * (order * order) as f64 };
             let gain: Vec<f64> = reals(c.input("f")).into_iter().map(|f| iir.gain_at(f)).collect();
             assert_close(&format!("{} gain", c.name), &gain, &reals(c.out("gain")), rtol, 1e-15);
             let y = iir.filter(&complexes(c.input("x")));

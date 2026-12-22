@@ -50,6 +50,7 @@ use dspnum_core::{Error, Result};
 use dspnum_math::fft;
 use dspnum_math::{C64, sinc};
 use std::f64::consts::PI;
+use std::ops::{AddAssign, Mul};
 
 /// A transmit pulse shape.
 #[non_exhaustive]
@@ -263,6 +264,50 @@ impl OverlapAdd {
     }
 }
 
+/// The outputs per block of [`convolve_direct`], which keep to the first-level cache.
+const DIRECT_BLOCK: usize = 1024;
+
+/// Whether a convolution runs directly rather than by FFT.
+fn is_direct(n_taps: usize, n_samples: usize) -> bool {
+    n_taps.min(n_samples) <= DIRECT_MAX_TAPS
+}
+
+/// The samples `start..start + out.len()` of the full convolution of `h` and `x`, added to
+/// `out`: one pass over the outputs per tap, the last tap first, so that every output adds
+/// its products in the order of the samples of `x`.
+fn convolve_direct<H, X>(h: &[H], x: &[X], start: usize, out: &mut [X])
+where
+    H: Copy + Mul<X, Output = X>,
+    X: Copy + AddAssign,
+{
+    for first in (0..out.len()).step_by(DIRECT_BLOCK) {
+        let last = (first + DIRECT_BLOCK).min(out.len());
+        for (k, &hk) in h.iter().enumerate().rev() {
+            // the outputs j of this block whose sample j + start - k exists
+            let lo = first.max(k.saturating_sub(start));
+            let hi = last.min((x.len() + k).saturating_sub(start));
+            if lo < hi {
+                for (y, &v) in out[lo..hi].iter_mut().zip(&x[lo + start - k..hi + start - k]) {
+                    *y += hk * v;
+                }
+            }
+        }
+    }
+}
+
+/// [`convolve_direct`] with the `same` alignment.
+fn same_direct<X>(h: &[f64], x: &[X]) -> Vec<X>
+where
+    f64: Mul<X, Output = X>,
+    X: Copy + Default + AddAssign,
+{
+    let mut y = vec![X::default(); x.len()];
+    if !h.is_empty() {
+        convolve_direct(h, x, (h.len() - 1) / 2, &mut y);
+    }
+    y
+}
+
 /// The samples `start..start + out.len()` of the full linear convolution of `x` with the
 /// non-empty taps `h`, added to `out` (zeros on entry): directly when the filter or the
 /// signal is short, by overlap-add (with the spectrum of the filter, computed here if
@@ -271,17 +316,8 @@ impl OverlapAdd {
 fn convolve_window(h: &[C64], ola: Option<&OverlapAdd>, x: &[C64], start: usize, out: &mut [C64]) {
     let n = x.len() + h.len() - 1;
     let end = start + out.len();
-    let mut add = |j: usize, v: C64| {
-        if j >= start && j < end {
-            out[j - start] += v;
-        }
-    };
-    if h.len().min(x.len()) <= DIRECT_MAX_TAPS {
-        for (i, &xi) in x.iter().enumerate() {
-            for (k, &hk) in h.iter().enumerate() {
-                add(i + k, hk * xi);
-            }
-        }
+    if is_direct(h.len(), x.len()) {
+        convolve_direct(h, x, start, out);
         return;
     }
     // a long signal and a shorter filter: overlap-add with blocks of a few filter lengths
@@ -297,6 +333,11 @@ fn convolve_window(h: &[C64], ola: Option<&OverlapAdd>, x: &[C64], start: usize,
         let nfft = p.len();
         let block = nfft - h.len() + 1;
         let mut buf = vec![C64::new(0.0, 0.0); nfft];
+        let mut add = |j: usize, v: C64| {
+            if j >= start && j < end {
+                out[j - start] += v;
+            }
+        };
         for first in (0..x.len()).step_by(block) {
             let seg = &x[first..(first + block).min(x.len())];
             buf.fill(C64::new(0.0, 0.0));
@@ -350,6 +391,9 @@ pub fn fir_filter_complex(h: &[C64], x: &[C64]) -> Vec<C64> {
 
 /// FIR filtering with real taps and the `same` alignment (OptiCommPy `firFilter`).
 pub fn fir_filter(h: &[f64], x: &[C64]) -> Vec<C64> {
+    if is_direct(h.len(), x.len()) {
+        return same_direct(h, x);
+    }
     let hc: Vec<C64> = h.iter().map(|&v| C64::new(v, 0.0)).collect();
     fir_filter_complex(&hc, x)
 }
@@ -357,6 +401,9 @@ pub fn fir_filter(h: &[f64], x: &[C64]) -> Vec<C64> {
 /// [`fir_filter`] of a real signal: the same centred filtering, real in and out (the
 /// power of a photodiode or of a laser drive).
 pub fn fir_filter_real(h: &[f64], x: &[f64]) -> Vec<f64> {
+    if is_direct(h.len(), x.len()) {
+        return same_direct(h, x);
+    }
     let c: Vec<C64> = x.iter().map(|&v| C64::new(v, 0.0)).collect();
     fir_filter(h, &c).into_iter().map(|v| v.re).collect()
 }
@@ -380,18 +427,22 @@ pub fn fir_filter_real(h: &[f64], x: &[f64]) -> Vec<f64> {
 #[derive(Clone, Debug)]
 pub struct Fir {
     taps: Vec<C64>,
+    // the taps of `Fir::new`, for the direct convolution
+    real_taps: Option<Vec<f64>>,
     overlap_add: Option<OverlapAdd>,
 }
 
 impl Fir {
     /// The filter of the real taps `taps`.
     pub fn new(taps: &[f64]) -> Fir {
-        Fir::complex(&taps.iter().map(|&v| C64::new(v, 0.0)).collect::<Vec<_>>())
+        let fir = Fir::complex(&taps.iter().map(|&v| C64::new(v, 0.0)).collect::<Vec<_>>());
+        Fir { real_taps: Some(taps.to_vec()), ..fir }
     }
 
     /// The filter of the complex taps `taps`.
     pub fn complex(taps: &[C64]) -> Fir {
-        Fir { taps: taps.to_vec(), overlap_add: (taps.len() > DIRECT_MAX_TAPS).then(|| OverlapAdd::new(taps)) }
+        let overlap_add = (taps.len() > DIRECT_MAX_TAPS).then(|| OverlapAdd::new(taps));
+        Fir { taps: taps.to_vec(), real_taps: None, overlap_add }
     }
 
     /// The taps.
@@ -411,7 +462,11 @@ impl Fir {
         out.clear();
         out.resize(x.len(), C64::new(0.0, 0.0));
         if !self.taps.is_empty() && !x.is_empty() {
-            convolve_window(&self.taps, self.overlap_add.as_ref(), x, (self.taps.len() - 1) / 2, out);
+            let start = (self.taps.len() - 1) / 2;
+            match &self.real_taps {
+                Some(h) if is_direct(h.len(), x.len()) => convolve_direct(h, x, start, out),
+                _ => convolve_window(&self.taps, self.overlap_add.as_ref(), x, start, out),
+            }
         }
     }
 }
@@ -593,6 +648,13 @@ pub fn moving_average(x: &[C64], n: usize) -> Vec<C64> {
         .collect()
 }
 
+/// The highest order of [`Iir::butterworth`].
+const MAX_BUTTERWORTH_ORDER: usize = 32;
+
+/// The highest order of [`Iir::bessel`], whose poles are the roots of a polynomial that
+/// grows ill-conditioned with the order.
+const MAX_BESSEL_ORDER: usize = 11;
+
 /// An infinite impulse response low-pass filter designed from an analogue prototype by
 /// the bilinear transform with the cut-off prewarped, a cascade of second-order
 /// sections of unit gain at DC: the Butterworth filter ([`Iir::butterworth`], maximally
@@ -637,23 +699,26 @@ impl Iir {
     /// [`dspnum_core::Error::Config`] for an order outside 1 to 32, or a cut-off that is
     /// not in $(0, f_{s}/2)$.
     pub fn butterworth(order: usize, fc_hz: f64, fs_hz: f64) -> Result<Iir> {
-        Iir::check(order, fc_hz, fs_hz)?;
+        Iir::check(order, MAX_BUTTERWORTH_ORDER, fc_hz, fs_hz)?;
         let n = order as f64;
         let poles: Vec<C64> =
             (1..=order).map(|k| C64::from_polar(1.0, PI * (2.0 * k as f64 + n - 1.0) / (2.0 * n))).collect();
         Ok(Iir::from_prototype(&poles, fc_hz, fs_hz))
     }
 
-    /// The Bessel (Thomson) low-pass of order `order` (1 to 32) and 3-dB cut-off `fc_hz`
+    /// The Bessel (Thomson) low-pass of order `order` (1 to 11) and 3-dB cut-off `fc_hz`
     /// at the sampling rate `fs_hz`: the analogue poles are the roots of the reverse
     /// Bessel polynomial $\theta_{n}(s) = \sum_{k=0}^{n} \frac{(2n - k)!}{2^{n-k} k! (n - k)!}
     /// s^{k}$ ([`dspnum_math::polynomial::roots`]), scaled so that the gain at the
-    /// cut-off is $-3$ dB.
+    /// cut-off is $-3$ dB. Beyond order 11 the roots of $\theta_{n}$ are too sensitive to
+    /// the rounding of its coefficients (about $(2n)!/(2^{n} n!)$) for a filter in double
+    /// precision.
     ///
     /// # Errors
-    /// As [`Iir::butterworth`].
+    /// [`dspnum_core::Error::Config`] for an order outside 1 to 11, or a cut-off that is
+    /// not in $(0, f_{s}/2)$.
     pub fn bessel(order: usize, fc_hz: f64, fs_hz: f64) -> Result<Iir> {
-        Iir::check(order, fc_hz, fs_hz)?;
+        Iir::check(order, MAX_BESSEL_ORDER, fc_hz, fs_hz)?;
         let n = order;
         let factorial = |k: usize| (1..=k).map(|v| v as f64).product::<f64>();
         let coeffs: Vec<f64> = (0..=n)
@@ -670,9 +735,9 @@ impl Iir {
         Ok(Iir::from_prototype(&scaled, fc_hz, fs_hz))
     }
 
-    fn check(order: usize, fc_hz: f64, fs_hz: f64) -> Result<()> {
-        if !(1..=32).contains(&order) {
-            return Err(Error::Config(format!("the order of an IIR filter is 1 to 32, got {order}")));
+    fn check(order: usize, max_order: usize, fc_hz: f64, fs_hz: f64) -> Result<()> {
+        if !(1..=max_order).contains(&order) {
+            return Err(Error::Config(format!("the order of this filter is 1 to {max_order}, got {order}")));
         }
         if !(fc_hz > 0.0 && fs_hz.is_finite() && fc_hz < fs_hz / 2.0) {
             return Err(Error::Config(format!("the cut-off must be in (0, fs/2) = (0, {}), got {fc_hz}", fs_hz / 2.0)));
@@ -819,6 +884,32 @@ mod tests {
     }
 
     #[test]
+    fn the_direct_convolution_adds_the_products_in_the_order_of_the_signal_bit_for_bit() {
+        // more samples than a block of the kernel, a filter longer than the signal too
+        let x: Vec<C64> = (0..2500).map(|k| C64::new((k as f64 * 0.37).sin(), (k as f64 * 0.11).cos())).collect();
+        let h: Vec<f64> = (0..60).map(|k| (k as f64 * 0.7).cos() / (1.0 + k as f64)).collect();
+        for (taps, len) in [(1, 40), (2, 2500), (32, 1024), (31, 2500), (60, 7), (60, 32)] {
+            let (h, x) = (&h[..taps], &x[..len]);
+            let start = (taps - 1) / 2;
+            let mut full = vec![C64::new(0.0, 0.0); len + taps - 1];
+            for (i, xi) in x.iter().enumerate() {
+                for (k, hk) in h.iter().enumerate() {
+                    full[i + k] += C64::new(*hk, 0.0) * xi;
+                }
+            }
+            let hc: Vec<C64> = h.iter().map(|&v| C64::new(v, 0.0)).collect();
+            assert_eq!(convolve_full(&hc, x), full);
+            let want = &full[start..start + len];
+            assert_eq!(fir_filter(h, x), want);
+            assert_eq!(fir_filter_complex(&hc, x), want);
+            let re: Vec<f64> = x.iter().map(|v| v.re).collect();
+            assert_eq!(fir_filter_real(h, &re), want.iter().map(|v| v.re).collect::<Vec<_>>());
+        }
+        assert!(fir_filter(&[], &x[..0]).is_empty() && fir_filter_real(&h, &[]).is_empty());
+        assert_eq!(fir_filter_real(&[], &[1.0, 2.0]), vec![0.0; 2]);
+    }
+
+    #[test]
     fn the_raised_cosine_spectrum_is_the_former_formula_of_rrc_spectrum() {
         for rolloff in [0.0, 0.1, 0.3, 1.0] {
             let (lo, hi) = (0.5 * (1.0 - rolloff), 0.5 * (1.0 + rolloff));
@@ -928,7 +1019,9 @@ mod rz_and_iir_tests {
             let want = 3.0 / ((3.0 - w * w).powi(2) + 9.0 * w * w).sqrt();
             assert!((h.gain_at(f) - want).abs() < 1e-9, "at {f}: {} vs {want}", h.gain_at(f));
         }
-        for order in [1, 3, 5, 8] {
+        assert!(matches!(Iir::bessel(12, fc, fs), Err(Error::Config(_))));
+        assert!(matches!(Iir::bessel(0, fc, fs), Err(Error::Config(_))));
+        for order in [1, 3, 5, 8, 11] {
             let h = Iir::bessel(order, fc, fs).unwrap();
             assert_eq!(h.order(), order);
             assert!((h.gain_at(0.0) - 1.0).abs() < 1e-12);
